@@ -25,6 +25,8 @@ Rules for this project:
 
 - Academic use only.
 - Never commit or republish any dataset image. That includes previews and example pictures.
+- Some photos carry stock-photo watermarks, so other people may own the rights. This is one more reason
+  never to publish them. It is also a possible shortcut for the model, see [SPRINT2.md](SPRINT2.md).
 - `data/` and all image and zip files are gitignored. Do not force-add them.
 
 ## Files
@@ -35,11 +37,13 @@ Rules for this project:
 | `data/interim/inventory.csv` | no | one row per readable image |
 | `data/interim/pairs.csv` | no | image pairs at hash distance 0 to 12 |
 | `data/interim/pairs_preview.png` | no | example pairs, used to choose the threshold |
+| `data/interim/golden_sheet_*.png` | no | numbered golden photos, used to check their labels |
 | `data/processed/` | no | small copies for training, shorter side 256 pixels |
 | `reports/*.md` | yes | counts and file names, no images |
 | `reports/figures/*.png` | yes | charts only, never photos |
 | `splits/split_v1.csv` | yes | the split, no images |
 | `splits/golden_candidates.csv` | yes | validation images to check by hand |
+| `splits/golden_checked.csv` | yes | the judgement for each golden photo, no images |
 
 ## How the data is cleaned and split
 

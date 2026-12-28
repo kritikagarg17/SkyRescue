@@ -1,0 +1,70 @@
+number,path,label,status,predicted_class,confidence
+1,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0423.jpg,collapsed_building,ALERT,collapsed_building,0.9807
+2,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0197.jpg,collapsed_building,ALERT,collapsed_building,0.9970
+3,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0164.jpg,collapsed_building,ALERT,collapsed_building,0.9999
+4,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0469.jpg,collapsed_building,ALERT,collapsed_building,0.6588
+5,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0384.jpg,collapsed_building,ALERT,collapsed_building,0.9108
+6,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0230.jpg,collapsed_building,ALERT,collapsed_building,0.9994
+7,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0494.jpg,collapsed_building,NORMAL,normal,0.9052
+8,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0409.jpg,collapsed_building,ALERT,collapsed_building,0.9615
+9,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0474.jpg,collapsed_building,ALERT,collapsed_building,0.9940
+10,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0301.jpg,collapsed_building,ALERT,collapsed_building,1.0000
+11,data/raw/aider/AIDER/fire/fire_image0044.jpg,fire,NOT SURE,normal,0.8472
+12,data/raw/aider/AIDER/fire/fire_image0320.jpg,fire,ALERT,fire,0.9844
+13,data/raw/aider/AIDER/fire/fire_image0203.jpg,fire,ALERT,fire,0.9224
+14,data/raw/aider/AIDER/fire/fire_image0435.jpg,fire,ALERT,fire,0.9985
+15,data/raw/aider/AIDER/fire/fire_image0458.jpg,fire,ALERT,fire,0.9879
+16,data/raw/aider/AIDER/fire/fire_image0084.jpg,fire,ALERT,fire,0.9875
+17,data/raw/aider/AIDER/fire/fire_image0110.jpg,fire,ALERT,fire,0.8320
+18,data/raw/aider/AIDER/fire/fire_image0229.jpg,fire,ALERT,fire,0.9592
+19,data/raw/aider/AIDER/fire/fire_image0437.jpg,fire,ALERT,fire,0.9981
+20,data/raw/aider/AIDER/fire/fire_image0015.jpg,fire,ALERT,fire,0.9994
+21,data/raw/aider/AIDER/flooded_areas/flood_image0443.jpg,flood,ALERT,flood,0.9951
+22,data/raw/aider/AIDER/flooded_areas/flood_image0459.jpg,flood,ALERT,flood,0.9954
+23,data/raw/aider/AIDER/flooded_areas/flood_image0513.jpg,flood,ALERT,flood,0.9987
+24,data/raw/aider/AIDER/flooded_areas/flood_image0107.jpg,flood,ALERT,flood,0.9999
+25,data/raw/aider/AIDER/flooded_areas/flood_image0130.jpg,flood,ALERT,flood,0.8609
+26,data/raw/aider/AIDER/flooded_areas/flood_image0027.jpg,flood,ALERT,flood,1.0000
+27,data/raw/aider/AIDER/flooded_areas/flood_image0163.jpg,flood,ALERT,flood,0.9987
+28,data/raw/aider/AIDER/flooded_areas/flood_image0422.jpg,flood,ALERT,flood,0.9896
+29,data/raw/aider/AIDER/flooded_areas/flood_image0339.jpg,flood,ALERT,flood,0.9998
+30,data/raw/aider/AIDER/flooded_areas/flood_image0286.jpg,flood,ALERT,flood,0.9999
+31,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0475.jpg,traffic,ALERT,traffic,0.9430
+32,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0044.jpg,traffic,ALERT,traffic,0.9733
+33,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0386.jpg,traffic,ALERT,traffic,0.9995
+34,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0455.jpg,traffic,NOT SURE,normal,0.4807
+35,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0430.jpg,traffic,ALERT,traffic,0.9355
+36,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0098.jpg,traffic,ALERT,traffic,0.9790
+37,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0459.jpg,traffic,ALERT,traffic,0.9972
+38,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0059.jpg,traffic,ALERT,traffic,1.0000
+39,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0152.jpg,traffic,ALERT,traffic,0.9992
+40,data/raw/aider/AIDER/traffic_incident/traffic_incident_image0033.jpg,traffic,NOT SURE,normal,0.8195
+41,data/raw/aider/AIDER/normal/normal_image1944.jpg,normal,NORMAL,normal,0.9964
+42,data/raw/aider/AIDER/normal/normal_image0715.jpg,normal,NORMAL,normal,0.9913
+43,data/raw/aider/AIDER/normal/normal_image0780.jpg,normal,NORMAL,normal,0.9959
+44,data/raw/aider/AIDER/normal/normal_image3893.jpg,normal,NORMAL,normal,0.9879
+45,data/raw/aider/AIDER/normal/normal_image0346.jpg,normal,NORMAL,normal,0.9982
+46,data/raw/aider/AIDER/normal/normal_image2804.jpg,normal,NORMAL,normal,0.9920
+47,data/raw/aider/AIDER/normal/normal_image1678.jpg,normal,NORMAL,normal,1.0000
+48,data/raw/aider/AIDER/normal/normal_image0412.jpg,normal,NORMAL,normal,0.9992
+49,data/raw/aider/AIDER/normal/normal_image2279.jpg,normal,NORMAL,normal,0.9173
+50,data/raw/aider/AIDER/normal/normal_image2310.jpg,normal,NORMAL,normal,0.9946
+51,data/raw/aider/AIDER/normal/normal_image2761.jpg,normal,ALERT,traffic,0.9875
+52,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0063.jpg,collapsed_building,NOT SURE,normal,0.7198
+53,data/raw/aider/AIDER/normal/normal_image2512.jpg,normal,ALERT,traffic,0.9921
+54,data/raw/aider/AIDER/normal/normal_image2463.jpg,normal,NOT SURE,normal,0.5867
+55,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0386.jpg,collapsed_building,ALERT,collapsed_building,0.8028
+56,data/raw/aider/AIDER/flooded_areas/flood_image0293.jpg,flood,NORMAL,normal,0.9074
+57,data/raw/aider/AIDER/normal/normal_image1980.jpg,normal,ALERT,traffic,0.9773
+58,data/raw/aider/AIDER/flooded_areas/flood_image0379.jpg,flood,NORMAL,normal,0.9903
+59,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0135.jpg,collapsed_building,NORMAL,normal,0.9246
+60,data/raw/aider/AIDER/normal/normal_image2157.jpg,normal,ALERT,collapsed_building,0.9885
+61,data/raw/aider/AIDER/normal/normal_image1730.jpg,normal,NOT SURE,normal,0.5228
+62,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0318.jpg,collapsed_building,ALERT,collapsed_building,0.9635
+63,data/raw/aider/AIDER/normal/normal_image2393.jpg,normal,NOT SURE,normal,0.7975
+64,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0106.jpg,collapsed_building,NOT SURE,collapsed_building,0.6056
+65,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0483.jpg,collapsed_building,ALERT,collapsed_building,0.7515
+66,data/raw/aider/AIDER/fire/fire_image0086.jpg,fire,NOT SURE,traffic,0.4225
+67,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0485.jpg,collapsed_building,ALERT,collapsed_building,0.6687
+68,data/raw/aider/AIDER/collapsed_building/collapsed_building_image0473.jpg,collapsed_building,NOT SURE,collapsed_building,0.5927
+69,data/raw/aider/AIDER/flooded_areas/flood_image0441.jpg,flood,NOT SURE,normal,0.7789

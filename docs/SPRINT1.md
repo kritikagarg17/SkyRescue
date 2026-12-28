@@ -1,6 +1,18 @@
 # Sprint 1: the baseline classifier
 
-Results: not run yet. After the Colab run they will be in `reports/baseline_summary.md`.
+## Results
+
+All six runs are finished. Mean over three seeds on validation, with the smallest and largest value
+in brackets. Everything else is in [baseline_summary.md](../reports/baseline_summary.md).
+
+| arm | macro-F1 | flood recall | false-alarm rate |
+| --- | --- | --- | --- |
+| A | 0.947 (0.928 to 0.957) | 0.928 (0.911 to 0.962) | 0.025 (0.015 to 0.032) |
+| B | 0.946 (0.943 to 0.949) | 0.937 (0.924 to 0.949) | 0.021 (0.014 to 0.030) |
+| always normal | 0.162 | 0.000 | 0.000 |
+
+The ranges of A and B overlap, so this experiment does not show that random augmentation helps or
+hurts. Both arms are far better than always saying "normal".
 
 ## The question
 

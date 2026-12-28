@@ -24,7 +24,7 @@ jobs:
           cache-dependency-path: pyproject.toml
       # CPU-only builds: the default Linux build adds gigabytes of GPU files that CI cannot use.
       - run: python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-      - run: python -m pip install -e ".[dev,train]"
+      - run: python -m pip install -e ".[dev,train,demo]"
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
