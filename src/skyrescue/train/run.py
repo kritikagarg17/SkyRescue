@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader
 
 from skyrescue.data.common import (
     CLASSES,
+    FEW_FLOODS_CSV,
     SPLIT_CSV,
     DataError,
     file_hash,
@@ -30,12 +31,19 @@ from skyrescue.data.common import (
     run_command,
     write_table,
 )
-from skyrescue.train.dataset import CROP, TRAIN_TRANSFORMS, make_loaders, select_split
+from skyrescue.data.few_floods import read_few_floods
+from skyrescue.train.dataset import (
+    CROP,
+    FEW_FLOOD_ARMS,
+    TRAIN_TRANSFORMS,
+    make_loaders,
+    select_split,
+)
 from skyrescue.train.metrics import compute_metrics
 from skyrescue.train.model import PRETRAINED, build_model
 from skyrescue.train.prepare import SHORTER_SIDE
 
-# The same for both arms. Chosen before any result was seen.
+# The same for all arms. Chosen before any result was seen.
 SETTINGS = {
     "max_epochs": 15,
     "patience": 4,
@@ -68,10 +76,20 @@ RESULT_FILES = [
 
 
 def make_config(
-    arm: str, seed: int, split_sha256: str, settings: dict, pretrained: bool, smoke: bool
+    arm: str,
+    seed: int,
+    split_sha256: str,
+    settings: dict,
+    pretrained: bool,
+    smoke: bool,
+    few_floods_sha256: str = "",
 ) -> dict:
-    """List everything that decides the result. Between arms only two entries differ."""
-    return {
+    """List everything that decides the result. Between arms A and B only two entries differ.
+
+    Only B50 and B20 get the entries about few floods. The configs of A and B stay exactly as they
+    were in Sprint 1, so their finished runs are still accepted.
+    """
+    config = {
         "arm": arm,
         "train_transform": TRAIN_TRANSFORMS[arm],
         "seed": seed,
@@ -87,6 +105,9 @@ def make_config(
         **settings,
         "smoke": smoke,
     }
+    if arm in FEW_FLOOD_ARMS:
+        config |= {"train_floods": FEW_FLOOD_ARMS[arm], "few_floods_sha256": few_floods_sha256}
+    return config
 
 
 def git_commit() -> str:
@@ -259,7 +280,14 @@ def print_time_estimate(seconds: float, config: dict, runs_after: int) -> None:
     )
 
 
-def train_run(config: dict, table: pd.DataFrame, root: Path, folder: Path, runs_after: int) -> None:
+def train_run(
+    config: dict,
+    table: pd.DataFrame,
+    root: Path,
+    folder: Path,
+    runs_after: int,
+    few_floods: pd.DataFrame | None = None,
+) -> None:
     """Train one arm with one seed, and keep the epoch with the best validation macro-F1."""
     clear_run(folder)
     write_json(config, folder / CONFIG_FILE)
@@ -268,7 +296,18 @@ def train_run(config: dict, table: pd.DataFrame, root: Path, folder: Path, runs_
     set_seeds(config["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     train_loader, val_loader = make_loaders(
-        table, root, config["arm"], config["seed"], config["batch_size"], config["workers"]
+        table,
+        root,
+        config["arm"],
+        config["seed"],
+        config["batch_size"],
+        config["workers"],
+        few_floods,
+    )
+    train_classes = train_loader.dataset.rows["class"]
+    print(
+        f"  Train: {len(train_classes)} photos, {(train_classes == 'flood').sum()} of them flood. "
+        f"Drawn per epoch: {len(train_loader.sampler)}."
     )
     weights = None if config["weights"] == "none" else PRETRAINED
     model = build_model(weights).to(device)
@@ -323,10 +362,15 @@ def train_run(config: dict, table: pd.DataFrame, root: Path, folder: Path, runs_
 # --- 4. All runs ----------------------------------------------------------------------
 
 
-def take_smoke_rows(table: pd.DataFrame) -> pd.DataFrame:
-    """Keep a few images per class: enough to prove the code works, too few to mean anything."""
-    few = table.groupby(["split", "class"]).head(SMOKE_PER_CLASS)
-    return few.reset_index(drop=True)
+def take_smoke_rows(table: pd.DataFrame, few_floods: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Keep a few images per class: enough to prove the code works, too few to mean anything.
+
+    B50 and B20 may only use listed flood photos, so some of those are kept as well.
+    """
+    keep = table.groupby(["split", "class"]).cumcount() < SMOKE_PER_CLASS
+    if few_floods is not None:
+        keep |= table["path"].isin(few_floods["path"].iloc[:SMOKE_PER_CLASS])
+    return table[keep].reset_index(drop=True)
 
 
 def smoke_folder(out: Path) -> Path:
@@ -347,14 +391,18 @@ def run_all(
     # Fixed order without repeats, so "--arms A A" does not train twice.
     arms, seeds = list(dict.fromkeys(arms)), list(dict.fromkeys(seeds))
     table = read_table(root / SPLIT_CSV, made_by="split --threshold N")
+    few_floods, few_floods_sha256 = None, ""
+    if set(arms) & set(FEW_FLOOD_ARMS):
+        few_floods = read_few_floods(root, table)
+        few_floods_sha256 = file_hash(root / FEW_FLOODS_CSV, "sha256")
     settings = {**SETTINGS, **(settings or {})}
     if smoke:
         out = smoke_folder(out)
-        table = take_smoke_rows(table)
+        table = take_smoke_rows(table, few_floods)
         settings["max_epochs"] = SMOKE_EPOCHS
     split_sha256 = file_hash(root / SPLIT_CSV, "sha256")
     configs = [
-        make_config(arm, seed, split_sha256, settings, pretrained, smoke)
+        make_config(arm, seed, split_sha256, settings, pretrained, smoke, few_floods_sha256)
         for seed in seeds  # one seed for all arms first, so an early stop still compares arms
         for arm in arms
     ]
@@ -362,12 +410,13 @@ def run_all(
     todo = configs if smoke else find_unfinished(out, configs)
 
     print(
-        f"Images: {len(select_split(table, 'train'))} train, {len(select_split(table, 'val'))} val."
+        f"Images in the split: {len(select_split(table, 'train'))} train, "
+        f"{len(select_split(table, 'val'))} val."
     )
     for number, config in enumerate(todo, start=1):
         name = run_name(config["arm"], config["seed"])
         print(f"Run {number} of {len(todo)}: {name}")
-        train_run(config, table, root, out / name, runs_after=len(todo) - number)
+        train_run(config, table, root, out / name, len(todo) - number, few_floods)
     print(f"Done: {len(configs)} runs are finished in {out}")
     if smoke:
         print("This was a smoke run. Its scores mean nothing and must not be reported.")

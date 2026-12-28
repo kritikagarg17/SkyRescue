@@ -19,7 +19,7 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 # Fills the corners that rotation leaves empty. Black would become a clue seen only in training.
 MEAN_COLOUR = [round(255 * value) for value in IMAGENET_MEAN]
 
-# The ONLY difference between the arms. The run config stores these numbers too.
+# The ONLY difference between arms A and B. The run config stores these numbers too.
 TRAIN_TRANSFORMS = {
     "A": {"name": "resize and center crop"},
     "B": {
@@ -32,6 +32,9 @@ TRAIN_TRANSFORMS = {
         "saturation": 0.2,
     },
 }
+# Sprint 3: exactly arm B, but with this many flood photos in train instead of all of them.
+FEW_FLOOD_ARMS = {"B50": 50, "B20": 20}
+TRAIN_TRANSFORMS |= {arm: TRAIN_TRANSFORMS["B"] for arm in FEW_FLOOD_ARMS}
 
 
 # --- Which rows -----------------------------------------------------------------------
@@ -52,6 +55,16 @@ def select_split(table: pd.DataFrame, split: str, allow_test: bool = False) -> p
     if split != "train" and synthetic.any():
         raise DataError(f"Synthetic images are allowed in train only, but {split} has some.")
     return rows
+
+
+def keep_few_floods(table: pd.DataFrame, few_floods: pd.DataFrame, count: int) -> pd.DataFrame:
+    """Remove every train flood photo except the first `count` of the fixed list.
+
+    They are removed before the dataset is built, so no other flood photo can be drawn.
+    """
+    allowed = few_floods["path"].iloc[:count]
+    train_flood = (table["split"] == "train") & (table["class"] == "flood")
+    return table[~train_flood | table["path"].isin(allowed)].reset_index(drop=True)
 
 
 class PhotoDataset(Dataset):
@@ -126,7 +139,9 @@ def train_transform(arm: str) -> v2.Compose:
 # --- Sampler and loaders --------------------------------------------------------------
 
 
-def balanced_sampler(labels: list[int], generator: torch.Generator) -> WeightedRandomSampler:
+def balanced_sampler(
+    labels: list[int], generator: torch.Generator, epoch_size: int
+) -> WeightedRandomSampler:
     """Draw every class equally often, although most photos are "normal".
 
     Each image's weight is 1 / (size of its class), so the weights of every
@@ -135,7 +150,7 @@ def balanced_sampler(labels: list[int], generator: torch.Generator) -> WeightedR
     counts = np.bincount(labels, minlength=len(CLASSES))
     weights = [1.0 / counts[label] for label in labels]
     return WeightedRandomSampler(
-        weights, num_samples=len(labels), replacement=True, generator=generator
+        weights, num_samples=epoch_size, replacement=True, generator=generator
     )
 
 
@@ -154,9 +169,24 @@ def seeded_generator(seed: int) -> torch.Generator:
 
 
 def make_loaders(
-    table: pd.DataFrame, root: Path, arm: str, seed: int, batch_size: int, workers: int
+    table: pd.DataFrame,
+    root: Path,
+    arm: str,
+    seed: int,
+    batch_size: int,
+    workers: int,
+    few_floods: pd.DataFrame | None = None,
 ) -> tuple[DataLoader, DataLoader]:
-    """Build the train and validation loaders. Both arms draw the same images in the same order."""
+    """Build the train and validation loaders. Arms A and B draw the same images in the same order.
+
+    B50 and B20 have fewer photos, but an epoch stays as long as in arm B. Otherwise they would
+    also train for fewer steps, and we could not tell which of the two made the difference.
+    """
+    epoch_size = len(select_split(table, "train"))
+    if arm in FEW_FLOOD_ARMS:
+        if few_floods is None:
+            raise DataError(f"Arm {arm} needs the list of few flood photos.")
+        table = keep_few_floods(table, few_floods, FEW_FLOOD_ARMS[arm])
     train = PhotoDataset(table, "train", root, train_transform(arm))
     val = PhotoDataset(table, "val", root, plain_transform())
     shared = {
@@ -167,7 +197,7 @@ def make_loaders(
     }
     train_loader = DataLoader(
         train,
-        sampler=balanced_sampler(train.labels, seeded_generator(seed)),
+        sampler=balanced_sampler(train.labels, seeded_generator(seed), epoch_size),
         generator=seeded_generator(seed + 1),  # seeds the workers
         **shared,
     )

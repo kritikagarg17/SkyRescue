@@ -19,6 +19,7 @@ PREVIEW_PNG = Path("data/interim/pairs_preview.png")
 INVENTORY_REPORT = Path("reports/inventory_summary.md")
 SPLIT_CSV = Path("splits/split_v1.csv")
 GOLDEN_CSV = Path("splits/golden_candidates.csv")
+FEW_FLOODS_CSV = Path("splits/few_floods_v1.csv")
 SPLIT_REPORT = Path("reports/split_summary.md")
 
 
