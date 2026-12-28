@@ -12,6 +12,8 @@
 *.tiff
 *.webp
 *.zip
+# The only exception: charts made by skyrescue.train.report. Never put a photo there.
+!/reports/figures/*.png
 
 # Python
 .venv/

@@ -35,7 +35,9 @@ Rules for this project:
 | `data/interim/inventory.csv` | no | one row per readable image |
 | `data/interim/pairs.csv` | no | image pairs at hash distance 0 to 12 |
 | `data/interim/pairs_preview.png` | no | example pairs, used to choose the threshold |
+| `data/processed/` | no | small copies for training, shorter side 256 pixels |
 | `reports/*.md` | yes | counts and file names, no images |
+| `reports/figures/*.png` | yes | charts only, never photos |
 | `splits/split_v1.csv` | yes | the split, no images |
 | `splits/golden_candidates.csv` | yes | validation images to check by hand |
 
@@ -54,4 +56,34 @@ Rules for this project:
 
 ## Results
 
-Threshold, counts and split sizes: not run yet. They will be in `reports/`.
+From [inventory_summary.md](../reports/inventory_summary.md) and
+[split_summary.md](../reports/split_summary.md).
+
+- 6,433 readable images, 0 broken.
+- 4 files removed: 2 pairs of identical files that were in both `normal` and `traffic`.
+- 6,429 images in the split, in 5,408 groups. 387 groups have more than one image; the largest has 32.
+
+| class | train | val | test | total |
+| --- | --- | --- | --- | --- |
+| collapsed_building | 357 | 77 | 77 | 511 |
+| fire | 365 | 78 | 78 | 521 |
+| flood | 368 | 79 | 79 | 526 |
+| traffic | 339 | 72 | 72 | 483 |
+| normal | 3074 | 657 | 657 | 4388 |
+| **total** | 4503 | 963 | 963 | 6429 |
+
+### Why threshold 10
+
+At distance 10 the preview still showed true near-copies: a flood, a crash and a fire. Leaking such
+copies between splits is worse than grouping some unrelated photos, because a leak makes the score
+too good, while a group that is too large only keeps some photos together.
+
+A few near-copies above distance 10 may remain in different splits.
+
+### Near-duplicate pairs with different classes
+
+The split report lists 10 such pairs. What was checked by hand:
+
+- 9 of the 10 were seen in the preview picture. They were clearly different scenes that only look
+  alike to the hash, so their labels were kept.
+- The 10th was not in the preview and has not been checked.
