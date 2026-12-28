@@ -1,0 +1,4 @@
+# Same line endings on Windows and Linux, so a rerun gives an identical file.
+* text=auto
+*.csv text eol=lf
+*.md text eol=lf

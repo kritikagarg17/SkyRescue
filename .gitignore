@@ -1,0 +1,23 @@
+# The leading slash matters: plain "data/" would also ignore src/skyrescue/data/.
+/data/
+
+# Dataset images must never be committed, wherever they end up.
+*.jpg
+*.jpeg
+*.jfif
+*.png
+*.bmp
+*.gif
+*.tif
+*.tiff
+*.webp
+*.zip
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
