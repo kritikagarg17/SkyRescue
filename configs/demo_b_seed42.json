@@ -1,0 +1,21 @@
+{
+  "model": "B_seed42",
+  "model_sha256": "fb22fde01810c4a621f313580a6559278656bd5d0c8cfb338fb1a618aa974832",
+  "split_sha256": "ff08527157606bbdc982e3be77dde2c1b76b88f0c819adc7d1aa0344f3e1a4d5",
+  "classes": [
+    "collapsed_building",
+    "fire",
+    "flood",
+    "traffic",
+    "normal"
+  ],
+  "view": "whole",
+  "temperature": 1.096478196143185,
+  "t_alert": 0.64,
+  "t_normal": 0.88,
+  "quality_limits": {
+    "sharpness": 24.94322450467482,
+    "brightness": 18.116753686179578,
+    "contrast": 16.685516539748257
+  }
+}
