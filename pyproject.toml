@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skyrescue"
+version = "0.1.0"
+description = "Learning project: sorting aerial photos into five emergency classes."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pillow",
+    "imagehash",
+    "numpy>=2.0", # np.bitwise_count, used to compare hashes quickly, arrived in 2.0
+    "pandas",
+    "matplotlib",
+    "scikit-learn>=1.8", # earlier versions had a StratifiedGroupKFold shuffle bug
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
