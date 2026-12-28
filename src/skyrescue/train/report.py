@@ -21,7 +21,7 @@ from skyrescue.data.common import (
     write_table,
     write_text,
 )
-from skyrescue.train.dataset import TRAIN_TRANSFORMS, select_split
+from skyrescue.train.dataset import select_split
 from skyrescue.train.metrics import (
     HEADLINE_METRICS,
     always_normal,
@@ -130,9 +130,9 @@ def find_environment_warnings(runs: list[dict]) -> list[str]:
     return warnings
 
 
-def find_setting_warnings(runs: list[dict]) -> list[str]:
+def find_setting_warnings(runs: list[dict], also_allowed: tuple[str, ...] = ()) -> list[str]:
     """Warn if anything except the arm, its transforms and the seed differs between runs."""
-    allowed = {"arm", "train_transform", "seed"}
+    allowed = {"arm", "train_transform", "seed", *also_allowed}
     first = runs[0]["config"]
     changed = {
         key
@@ -427,7 +427,7 @@ def report(root: Path, runs_dir: Path, arms: list[str], seeds: list[int]) -> Non
 def main(argv: list[str] | None = None) -> int:
     parser = make_parser("Summarise the finished training runs.")
     parser.add_argument("--runs", type=Path, required=True, help="the --out folder of the runs")
-    parser.add_argument("--arms", nargs="+", choices=list(TRAIN_TRANSFORMS), default=["A", "B"])
+    parser.add_argument("--arms", nargs="+", choices=list(ARM_COLOURS), default=["A", "B"])
     parser.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44])
     args = parser.parse_args(argv)
     return run_command(lambda: report(args.root, args.runs, args.arms, args.seeds))

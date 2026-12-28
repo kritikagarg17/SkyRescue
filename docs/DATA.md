@@ -42,6 +42,7 @@ Rules for this project:
 | `reports/*.md` | yes | counts and file names, no images |
 | `reports/figures/*.png` | yes | charts only, never photos |
 | `splits/split_v1.csv` | yes | the split, no images |
+| `splits/few_floods_v1.csv` | yes | the 50 flood photos from train for Sprint 3, no images |
 | `splits/golden_candidates.csv` | yes | validation images to check by hand |
 | `splits/golden_checked.csv` | yes | the judgement for each golden photo, no images |
 

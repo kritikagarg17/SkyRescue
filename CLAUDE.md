@@ -11,10 +11,13 @@ emergency tool.
   locked. Numbers: `reports/`.
 - Sprint 1 (baseline ResNet-18, arms A and B): done, 6 of 6 runs. Validation macro-F1: A 0.947
   (0.928 to 0.957), B 0.946 (0.943 to 0.949). A tie. See `reports/baseline_summary.md`.
-- Sprint 2 (photo and video demo with B_seed42): run on real data before the noise check:
-  7 of 306 disasters missed (2.3%, cross-fitted), but 122 of 306 with noise. The noise check was added
-  after that. Results with it, and the golden set: not run yet. See `docs/SPRINT2.md`.
-- Later sprints: not started. Do not write GAN code before the user starts that sprint.
+- Sprint 2 (photo and video demo with B_seed42): done. 7 of 306 disasters missed (2.3%,
+  cross-fitted). With noise, missed disasters went from 122 to 0 of 306 after the noise check, but
+  89.7% of the noisy photos are NOT SURE. Golden set: 63 labels ok, 2 bad, 4 unsure. See
+  `docs/SPRINT2.md`.
+- Sprint 3, part 1 (do few flood photos hurt? arms B50 and B20): code ready, training not run yet. The
+  decision rule is fixed in `docs/SPRINT3.md`.
+- Sprint 3, part 2 (GAN) and later sprints: not started. Do not write GAN code before the user starts that sprint.
 
 ## Rules
 
@@ -24,6 +27,12 @@ emergency tool.
 - The user chooses the near-duplicate threshold after looking at the preview.
 - `splits/split_v1.csv` is fixed once made. Do not use `--force`, change the seed (42) or loosen
   `verify` to make a check pass. Report the problem instead.
+- `splits/few_floods_v1.csv` is fixed too: 50 train flood photos, the first 20 are the small set. It
+  also decides which flood photos the GAN may see. Never use `--force` on it.
+- Never change the decision rule of Sprint 3 after seeing a result. Never write to the `sprint1` folder
+  in Drive; arm B is not trained again.
+- The configs of arms A and B must stay exactly as they are, so that their finished runs stay valid.
+- Do not change a demo threshold because of the video clips that were tried.
 - Golden candidates come from validation only, never test.
 - The test split stays locked until Sprint 4: never pass `allow_test=True` before that. Every choice
   is made on validation.
@@ -52,9 +61,11 @@ python -m skyrescue.data.download
 python -m skyrescue.data.inspect
 python -m skyrescue.data.split --threshold N
 python -m skyrescue.data.verify
+python -m skyrescue.data.few_floods
 python -m skyrescue.train.prepare
-python -m skyrescue.train.run --arms A B --seeds 42 43 44 --out FOLDER [--smoke]
+python -m skyrescue.train.run --arms A B B50 B20 --seeds 42 43 44 --out FOLDER [--smoke]
 python -m skyrescue.train.report --runs FOLDER
+python -m skyrescue.train.few_floods_report --baseline-runs SPRINT1 --runs SPRINT3
 python -m skyrescue.demo.calibrate
 python -m skyrescue.demo.robustness
 python -m skyrescue.demo.golden sheet | mark --bad N --unsure N | run [--save]

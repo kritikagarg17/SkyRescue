@@ -3,11 +3,10 @@
 This is a learning project and not for real emergencies. It recognises disasters that are visible in
 aerial photos. It does not predict them.
 
-## Results, before the noise check
+## Results
 
-All numbers are from the validation photos and from the rule **before the noise check** was added.
-Results with the noise check: not run yet. After the next run of `calibrate` and `robustness` they are
-in [demo_calibration.md](../reports/demo_calibration.md) and
+All numbers are from the validation photos and from the finished rule, with the noise check. The full
+reports are [demo_calibration.md](../reports/demo_calibration.md) and
 [demo_robustness.md](../reports/demo_robustness.md).
 
 **Headline, cross-fitted** (measured on photos that did not help to choose the thresholds):
@@ -23,6 +22,9 @@ in [demo_calibration.md](../reports/demo_calibration.md) and
 So the rule misses about half as many disasters. The price is that 6.5% of all photos are NOT SURE.
 The goal of at most 2% missed disasters was just not reached in the cross-fitted numbers.
 
+On clean photos the noise check changed no answer: 10 of 963 validation photos are above the limit, and
+all of them were already ALERT or NOT SURE.
+
 - View: whole. Macro-F1 0.943, against 0.950 for center.
 - Temperature 1.096: the model was only slightly too sure. The calibration error went from 0.014 to
   0.010, cross-fitted.
@@ -36,7 +38,30 @@ The goal of at most 2% missed disasters was just not reached in the cross-fitted
 | blur | 0.804 | 4.9% (15 of 306) | 17.5% | 1.8% |
 | dark | 0.887 | 5.2% (16 of 306) | 10.3% | 1.8% |
 | haze | 0.861 | 5.2% (16 of 306) | 11.1% | 1.5% |
-| noise | 0.579 | **39.9% (122 of 306)** | 11.2% | 0.0% |
+| noise, before the noise check | 0.579 | 39.9% (122 of 306) | 11.2% | 0.0% |
+| noise, with the noise check | 0.579 | 0.0% (0 of 306) | **89.7%** | 0.0% |
+
+With noise, no disaster is called NORMAL any more, but almost every photo is NOT SURE. The demo is now
+honest about noisy photos. It is not good at them.
+
+**Golden set.** You checked the labels of all 69 photos: 63 ok, 2 bad and 4 unsure. The labels in the
+split were not changed. The demo said ALERT for 44 of them, NORMAL for 14 and NOT SURE for 11. This is
+the saved starting point for later comparisons and not an accuracy, because 20 photos were chosen for
+being wrong. Files: [golden_checked.csv](../splits/golden_checked.csv) and
+[golden_results.csv](../reports/golden_results.csv).
+
+**Three video clips from Pexels.** This is a working check and not an accuracy result.
+
+| clip | what the demo said |
+| --- | --- |
+| flood | the right alert |
+| fire | the right alert |
+| calm river, no flood | no false flood alert, but PLEASE CHECK for most of the clip |
+
+In the river clip many frames were NOT SURE although "normal" was the top class, for example with 0.73
+and 0.81. That is below `t_normal`, which is 0.88. So calm water can make the demo unsure. This is a
+known limit. No threshold was changed because of it: one clip is no reason, and the thresholds are
+chosen on validation photos only.
 
 ## The noise check
 
@@ -53,7 +78,7 @@ What to say honestly about it:
 - The limit is the 99th percentile of the training photos. It was not chosen with the robustness
   results, and the noise strength in that test was not changed.
 - It repairs the decision and not the model. The model still does not understand noisy photos, so
-  macro-F1 with noise stays as it was. Many photos will be NOT SURE instead of wrong.
+  macro-F1 with noise stays as it was. Most photos are now NOT SURE instead of wrong.
 - Fine texture, such as leaves or rubble, also counts as some noise. So a few clean photos become NOT
   SURE too, and noise below the limit is not caught. Both reports show how many photos are above it.
 
@@ -155,10 +180,11 @@ wrong. Code: [golden.py](../src/skyrescue/demo/golden.py)
 - It always chooses one of five classes. A photo of a cat also gets an answer, maybe a confident one.
 - It judges each photo or frame as a whole. It does not say where, how large or how dangerous.
 - "No alert" does not mean safe.
+- Calm water can make it unsure, see the river clip above.
 - Some dataset photos carry stock-photo watermarks. If they are more common in one class, the model may
   have learned the watermark instead of the disaster (a shortcut). This is not measured. A heatmap that
   is red on a watermark would be a hint.
 - Calibration holds for photos like the ones in AIDER. For other cameras, places or video frames the
   percentages can be wrong.
 - The model was trained on photos and never on video frames. How well it works on real drone videos
-  is not measured.
+  is not measured. Three clips were tried, which is far too few to say.

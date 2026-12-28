@@ -12,7 +12,7 @@ from PIL import Image
 import skyrescue.demo
 from skyrescue.data.common import CLASSES, DataError
 from skyrescue.demo import video
-from skyrescue.demo.app import as_clock, build_app, show_video
+from skyrescue.demo.app import KEY_FRAME_CLASS, PAGE_CSS, as_clock, build_app, show_video
 from skyrescue.demo.events import PLEASE_CHECK
 from skyrescue.demo.predictor import Prediction
 from skyrescue.demo.rules import ALERT, NORMAL_STATUS, NOT_SURE
@@ -223,6 +223,14 @@ def test_app_builds_without_starting_a_server(predictor, tmp_path):
     assert app.analytics_enabled is False
     assert app.delete_cache is not None
     assert "Not for real emergencies" in str(app.get_config_file())
+
+
+def test_key_frames_use_the_css_that_shows_whole_pictures(predictor, tmp_path):
+    """The look itself was checked in a browser. This notices if the two names drift apart."""
+    parts = build_app(predictor, tmp_path).get_config_file()["components"]
+    gallery = next(part for part in parts if part["type"] == "gallery")
+    assert KEY_FRAME_CLASS in gallery["props"]["elem_classes"]
+    assert f".{KEY_FRAME_CLASS} .thumbnail-lg" in PAGE_CSS
 
 
 def test_clock():
