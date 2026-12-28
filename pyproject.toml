@@ -21,6 +21,8 @@ dependencies = [
 dev = ["pytest", "ruff"]
 # Lower limits only, so Colab keeps the GPU build it already has.
 train = ["torch>=2.4", "torchvision>=0.19"]
+# The demo also needs the extra "train", because it runs the model.
+demo = ["gradio>=6", "opencv-python-headless>=5", "imageio-ffmpeg>=0.6"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

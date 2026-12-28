@@ -10,8 +10,8 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 | Sprint | Content | Status |
 | --- | --- | --- |
 | 0 | Download, check and split the data | done, see [split summary](reports/split_summary.md) |
-| 1 | ResNet-18 baseline classifier | code ready, training not run yet |
-| later | OpenCV video demo | not started |
+| 1 | ResNet-18 baseline classifier | done: validation macro-F1 0.947 (arm A) and 0.946 (arm B), a tie, see [baseline summary](reports/baseline_summary.md) |
+| 2 | Photo and video demo | code ready, calibration on real data not run yet |
 | later | CycleGAN (normal to flood), tested in a fair experiment | not started |
 
 ## Set up (Windows PowerShell, Python 3.11 or newer)
@@ -19,7 +19,7 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 ```powershell
 cd C:\SkyRescue
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,train]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,train,demo]"
 ```
 
 On Linux or Colab, use `.venv/bin/python` or just `python` instead.
@@ -44,6 +44,49 @@ The split is already made and locked, so to train you need only steps 1 and 5.
 
 Open [notebooks/sprint1_colab.ipynb](notebooks/sprint1_colab.ipynb) in Google Colab with a GPU and
 choose Run all. [docs/SPRINT1.md](docs/SPRINT1.md) explains the ideas and how to read the results.
+
+## Run the demo
+
+The demo runs on your own computer, without a GPU. [docs/SPRINT2.md](docs/SPRINT2.md) explains how it
+works. All commands run from the project folder with the environment switched on:
+
+```powershell
+cd C:\SkyRescue
+.\.venv\Scripts\Activate.ps1
+```
+
+**Once, before the first start**
+
+1. Install the extras, see [Set up](#set-up-windows-powershell-python-311-or-newer).
+2. Copy `best_model.pt` and `config.json` of the run `B_seed42` from Google Drive into
+   `models\B_seed42\`. Git ignores this folder.
+3. `python -m skyrescue.train.prepare` checks that the raw photos are the right ones.
+4. `python -m skyrescue.demo.calibrate` chooses the settings on validation. It writes
+   `configs/demo_b_seed42.json` and `reports/demo_calibration.md`.
+5. `python -m skyrescue.demo.robustness` tests damaged photos and writes `reports/demo_robustness.md`.
+
+**Check the golden photos**
+
+1. `python -m skyrescue.demo.golden sheet` draws numbered photos in `data/interim`. Never share them.
+2. `python -m skyrescue.demo.golden mark --bad 3 17 --unsure 8` saves which labels look wrong. The
+   numbers are only an example. All others are saved as ok.
+3. `python -m skyrescue.demo.golden run` saves the answers of the demo. Later runs list what changed.
+
+**Show the demo**
+
+1. `python -m skyrescue.demo.app`
+2. Open http://127.0.0.1:7860 in a browser.
+3. Photo tab: choose an aerial photo and click "Check photo".
+4. Video tab: choose an aerial video and click "Check video". Only the first 3 minutes are checked.
+5. Press Ctrl+C in PowerShell to stop.
+
+**What happens to uploaded files**
+
+The page is reachable only from your own computer. Uploads and results **are** written to disk, in one
+temporary folder. While the demo runs, Gradio looks every 10 minutes and deletes its files that are
+older than one hour. When you stop the demo with Ctrl+C, the whole folder is deleted. If the program
+crashes or the window is closed, a folder that starts with `skyrescue_` can stay in the temporary
+folder of Windows (`%TEMP%`). You can delete it by hand.
 
 ## Checks
 
