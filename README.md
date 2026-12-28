@@ -9,8 +9,8 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 
 | Sprint | Content | Status |
 | --- | --- | --- |
-| 0 | Download, check and split the data | code ready, real data not run yet |
-| later | ResNet-18 classifier | not started |
+| 0 | Download, check and split the data | done, see [split summary](reports/split_summary.md) |
+| 1 | ResNet-18 baseline classifier | code ready, training not run yet |
 | later | OpenCV video demo | not started |
 | later | CycleGAN (normal to flood), tested in a fair experiment | not started |
 
@@ -19,7 +19,7 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 ```powershell
 cd C:\SkyRescue
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,train]"
 ```
 
 On Linux or Colab, use `.venv/bin/python` or just `python` instead.
@@ -37,6 +37,13 @@ Run these from the project folder, in this order:
 
 Why the near-copies matter: neighbouring video frames look almost the same. If one is in train and
 the other in test, the model is tested on something it has already seen, and the score is too high.
+
+The split is already made and locked, so to train you need only steps 1 and 5.
+
+## Train the baseline
+
+Open [notebooks/sprint1_colab.ipynb](notebooks/sprint1_colab.ipynb) in Google Colab with a GPU and
+choose Run all. [docs/SPRINT1.md](docs/SPRINT1.md) explains the ideas and how to read the results.
 
 ## Checks
 
