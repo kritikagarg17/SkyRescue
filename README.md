@@ -11,7 +11,7 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 | --- | --- | --- |
 | 0 | Download, check and split the data | done, see [split summary](reports/split_summary.md) |
 | 1 | ResNet-18 baseline classifier | done: validation macro-F1 0.947 (arm A) and 0.946 (arm B), a tie, see [baseline summary](reports/baseline_summary.md) |
-| 2 | Photo and video demo | code ready, calibration on real data not run yet |
+| 2 | Photo and video demo | before the noise check: 2.3% of validation disasters missed (cross-fitted), against 4.9% without our rule; with the noise check: not run yet. See [Sprint 2](docs/SPRINT2.md) |
 | later | CycleGAN (normal to flood), tested in a fair experiment | not started |
 
 ## Set up (Windows PowerShell, Python 3.11 or newer)

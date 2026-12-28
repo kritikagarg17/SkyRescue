@@ -15,7 +15,7 @@ from torch import nn
 from torchvision.transforms import v2
 
 from skyrescue.data.common import CLASSES, SPLIT_CSV, DataError, file_hash
-from skyrescue.demo.quality import MESSAGES, quality_warnings
+from skyrescue.demo.quality import LIMIT_NAMES, is_noisy, measure_quality, quality_warnings
 from skyrescue.demo.rules import decide, to_probabilities
 from skyrescue.train.dataset import CROP, to_model_input
 from skyrescue.train.model import build_model
@@ -169,11 +169,16 @@ def load_settings(root: Path) -> dict:
         settings = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
         raise DataError(f"{path} is damaged. Run calibrate again.") from error
+    if "noise" not in settings.get("quality_limits", {}):
+        raise DataError(
+            f"{path} was made before the noise check existed and has no noise limit. "
+            "Run 'python -m skyrescue.demo.calibrate' again."
+        )
     complete = (
         set(settings) >= SETTINGS_KEYS
         and settings["classes"] == CLASSES
         and settings["view"] in VIEWS
-        and set(settings["quality_limits"]) == set(MESSAGES)
+        and set(settings["quality_limits"]) == LIMIT_NAMES
         and settings["split_sha256"] == file_hash(root / SPLIT_CSV, "sha256")
     )
     if not complete:
@@ -191,6 +196,7 @@ class Prediction:
     status: str
     probabilities: np.ndarray
     warnings: list[str]
+    noisy: bool  # above the noise limit, so never called NORMAL
     small: Image.Image  # exactly what was judged, kept for the heatmap
 
     @property
@@ -223,9 +229,15 @@ class Predictor:
         """Judge a photo that is already small. Robustness damages the small photo first."""
         logits = compute_logits(self.model, small, self.settings["view"])
         probabilities = to_probabilities(logits[None], self.settings["temperature"])
-        status = decide(probabilities, self.settings["t_alert"], self.settings["t_normal"])[0]
-        warnings = quality_warnings(small, self.settings["quality_limits"])
-        return Prediction(status, probabilities[0], warnings, small)
+        limits = self.settings["quality_limits"]
+        measured = measure_quality(small)
+        noisy = is_noisy(measured, limits)
+        status = decide(
+            probabilities, self.settings["t_alert"], self.settings["t_normal"], np.array([noisy])
+        )[0]
+        return Prediction(
+            status, probabilities[0], quality_warnings(measured, limits), noisy, small
+        )
 
 
 def load_predictor(root: Path) -> Predictor:

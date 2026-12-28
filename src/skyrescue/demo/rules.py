@@ -75,13 +75,20 @@ def calibration_error(probabilities: np.ndarray, true: np.ndarray) -> float:
 # --- 2. The decision ------------------------------------------------------------------
 
 
-def decide(probabilities: np.ndarray, t_alert: float, t_normal: float) -> np.ndarray:
-    """Give every row one status. Anything that is not clear enough becomes NOT SURE."""
+def decide(
+    probabilities: np.ndarray, t_alert: float, t_normal: float, noisy: np.ndarray
+) -> np.ndarray:
+    """Give every row one status. Anything that is not clear enough becomes NOT SURE.
+
+    noisy says for every row if the photo is above the noise limit. Such a photo
+    is never called NORMAL, because noise makes the model overlook disasters. An
+    ALERT stays: the model did see something, and hiding it would be worse.
+    """
     top = probabilities.argmax(axis=1)
     confidence = probabilities.max(axis=1)
     status = np.full(len(probabilities), NOT_SURE, dtype=object)
     status[(top != NORMAL) & (confidence >= t_alert)] = ALERT
-    status[(top == NORMAL) & (confidence >= t_normal)] = NORMAL_STATUS
+    status[(top == NORMAL) & (confidence >= t_normal) & ~noisy] = NORMAL_STATUS
     return status
 
 
@@ -108,7 +115,7 @@ def choose_t_alert(probabilities: np.ndarray, true: np.ndarray) -> tuple[float, 
 
 
 def choose_t_normal(
-    probabilities: np.ndarray, true: np.ndarray, t_alert: float
+    probabilities: np.ndarray, true: np.ndarray, t_alert: float, noisy: np.ndarray
 ) -> tuple[float, bool, bool]:
     """Return the threshold, and whether the missed limit and the NOT SURE limit are met.
 
@@ -118,7 +125,7 @@ def choose_t_normal(
     """
     options = []
     for threshold in NORMAL_STEPS:
-        status = decide(probabilities, t_alert, threshold)
+        status = decide(probabilities, t_alert, threshold, noisy)
         missed = (status[true != NORMAL] == NORMAL_STATUS).mean()
         not_sure = (status[true == NORMAL] == NOT_SURE).mean()
         options.append((threshold, missed, not_sure))
@@ -134,12 +141,12 @@ def choose_t_normal(
     return threshold, False, True
 
 
-def fit_rule(logits: np.ndarray, true: np.ndarray) -> dict:
+def fit_rule(logits: np.ndarray, true: np.ndarray, noisy: np.ndarray) -> dict:
     """Fit the temperature first, because the thresholds are applied to calibrated values."""
     temperature = fit_temperature(logits, true)
     probabilities = to_probabilities(logits, temperature)
     t_alert, alert_ok = choose_t_alert(probabilities, true)
-    t_normal, missed_ok, not_sure_ok = choose_t_normal(probabilities, true, t_alert)
+    t_normal, missed_ok, not_sure_ok = choose_t_normal(probabilities, true, t_alert, noisy)
     return {
         "temperature": temperature,
         "t_alert": t_alert,

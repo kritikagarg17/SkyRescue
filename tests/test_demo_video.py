@@ -42,7 +42,7 @@ class FakePredictor:
         top = CLASSES.index("normal" if status == NORMAL_STATUS else "fire")
         probabilities = np.full(5, 0.05)
         probabilities[top] = 0.8
-        return Prediction(status, probabilities, [], self.real.predict(photo).small)
+        return Prediction(status, probabilities, [], False, self.real.predict(photo).small)
 
 
 # --- colours --------------------------------------------------------------------------

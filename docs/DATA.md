@@ -25,6 +25,8 @@ Rules for this project:
 
 - Academic use only.
 - Never commit or republish any dataset image. That includes previews and example pictures.
+- Some photos carry stock-photo watermarks, so other people may own the rights. This is one more reason
+  never to publish them. It is also a possible shortcut for the model, see [SPRINT2.md](SPRINT2.md).
 - `data/` and all image and zip files are gitignored. Do not force-add them.
 
 ## Files

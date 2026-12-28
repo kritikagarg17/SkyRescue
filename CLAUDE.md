@@ -11,8 +11,9 @@ emergency tool.
   locked. Numbers: `reports/`.
 - Sprint 1 (baseline ResNet-18, arms A and B): done, 6 of 6 runs. Validation macro-F1: A 0.947
   (0.928 to 0.957), B 0.946 (0.943 to 0.949). A tie. See `reports/baseline_summary.md`.
-- Sprint 2 (photo and video demo with B_seed42): code and tests written. Calibration, robustness and
-  golden set on the real data: not run yet. See `docs/SPRINT2.md`.
+- Sprint 2 (photo and video demo with B_seed42): run on real data before the noise check:
+  7 of 306 disasters missed (2.3%, cross-fitted), but 122 of 306 with noise. The noise check was added
+  after that. Results with it, and the golden set: not run yet. See `docs/SPRINT2.md`.
 - Later sprints: not started. Do not write GAN code before the user starts that sprint.
 
 ## Rules
@@ -33,7 +34,9 @@ emergency tool.
 - The demo model is B_seed42. Weights stay in `models/` and are never committed.
 - Everything that shows or measures a prediction uses `demo/predictor.py`. Inside the project images
   are RGB; `demo/colours.py` is the only place that converts from OpenCV's BGR.
-- Do not tune anything on the robustness report or on the golden set.
+- Do not tune anything on the robustness report or on the golden set. The noise check was added after
+  seeing that report, so never present the new noise number as independent evidence.
+- Quality checks only warn. The one exception: above the noise limit, NORMAL becomes NOT SURE.
 - Code must work on Windows and Linux: use pathlib, and forward slashes in saved paths. The user
   runs Windows PowerShell in `C:\SkyRescue` with Python 3.11+. Training runs on free Colab.
 - Zenodo may be unreachable from a cloud session. Do not work around that; the user runs real data.

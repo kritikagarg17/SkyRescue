@@ -7,10 +7,18 @@ from conftest import dummy_image
 from PIL import Image, ImageFilter
 
 from skyrescue.data.common import CLASSES
-from skyrescue.demo.calibrate import choose_view, make_folds
+from skyrescue.demo.calibrate import choose_view, cross_fit, make_folds
 from skyrescue.demo.events import PLEASE_CHECK, UNCLEAR, FrameResult, find_events
 from skyrescue.demo.predictor import Prediction, make_small
-from skyrescue.demo.quality import choose_limits, measure_quality, quality_warnings
+from skyrescue.demo.quality import (
+    NOISE_MESSAGE,
+    choose_limits,
+    estimate_noise,
+    is_noisy,
+    measure_quality,
+    quality_warnings,
+)
+from skyrescue.demo.robustness import damage
 from skyrescue.demo.rules import (
     ALERT,
     NORMAL_STATUS,
@@ -27,6 +35,11 @@ from skyrescue.demo.rules import (
 )
 
 FIRE, FLOOD, NORMAL = (CLASSES.index(name) for name in ("fire", "flood", "normal"))
+
+
+def clean(values: np.ndarray) -> np.ndarray:
+    """No photo is noisy."""
+    return np.zeros(len(values), dtype=bool)
 
 
 def row(top: int, confidence: float) -> list[float]:
@@ -79,7 +92,13 @@ def test_decide_by_hand():
     probabilities = np.array(
         [row(FIRE, 0.80), row(FIRE, 0.79), row(NORMAL, 0.90), row(NORMAL, 0.89)]
     )
-    assert decide(probabilities, 0.80, 0.90).tolist() == [ALERT, NOT_SURE, NORMAL_STATUS, NOT_SURE]
+    status = decide(probabilities, 0.80, 0.90, clean(probabilities))
+    assert status.tolist() == [
+        ALERT,
+        NOT_SURE,
+        NORMAL_STATUS,
+        NOT_SURE,
+    ]
 
 
 def test_t_alert_is_the_smallest_value_with_enough_correct_alerts():
@@ -100,7 +119,7 @@ def test_t_normal_when_both_limits_hold():
     )
     true = np.array([NORMAL] * 100 + [FIRE] * 50)
     # 1 of 50 is exactly 2%, so it is enough that the photo at 0.655 is caught.
-    assert choose_t_normal(probabilities, true, 0.5) == (0.66, True, True)
+    assert choose_t_normal(probabilities, true, 0.5, clean(true)) == (0.66, True, True)
 
 
 def test_t_normal_respects_the_not_sure_limit_when_both_cannot_hold():
@@ -108,17 +127,17 @@ def test_t_normal_respects_the_not_sure_limit_when_both_cannot_hold():
     missed = [row(NORMAL, 0.605)] * 2 + [row(NORMAL, 0.90)] * 3
     probabilities = np.array(normal + missed + [row(FIRE, 0.9)] * 45)
     true = np.array([NORMAL] * 100 + [FIRE] * 50)
-    threshold, missed_ok, not_sure_ok = choose_t_normal(probabilities, true, 0.5)
+    threshold, missed_ok, not_sure_ok = choose_t_normal(probabilities, true, 0.5, clean(true))
     # Above 0.65, 20% of the normal photos would be NOT SURE. 0.61 catches what it can.
     assert (threshold, missed_ok, not_sure_ok) == (0.61, False, True)
-    status = decide(probabilities, 0.5, threshold)
+    status = decide(probabilities, 0.5, threshold, clean(true))
     assert (status[:100] == NOT_SURE).mean() <= 0.10
 
 
 def test_t_normal_says_so_when_even_the_lowest_value_is_too_strict():
     probabilities = np.array([row(NORMAL, 0.4)] * 10 + [row(FIRE, 0.9)] * 10)
     true = np.array([NORMAL] * 10 + [FIRE] * 10)
-    assert choose_t_normal(probabilities, true, 0.5) == (0.50, True, False)
+    assert choose_t_normal(probabilities, true, 0.5, clean(true)) == (0.50, True, False)
 
 
 def test_measure_rule_by_hand():
@@ -128,7 +147,7 @@ def test_measure_rule_by_hand():
         + [row(FIRE, 0.9), row(NORMAL, 0.9)]
     )
     predicted = probabilities.argmax(axis=1)
-    result = measure_rule(true, predicted, decide(probabilities, 0.8, 0.8))
+    result = measure_rule(true, predicted, decide(probabilities, 0.8, 0.8, clean(true)))
     assert (result["missed_count"], result["disasters"]) == (1, 4)
     for key in ("missed", "disaster_not_sure", "wrong_type"):
         assert result[key] == 0.25
@@ -166,18 +185,95 @@ def test_quality_warnings_for_blurred_and_dark_photos():
     sharp = Image.fromarray(np.random.default_rng(1).integers(0, 256, (300, 300, 3), np.uint8))
     small = make_small(sharp)
     limits = {name: value * 0.8 for name, value in measure_quality(small).items()}
-    assert quality_warnings(small, limits) == []
+    limits["noise"] = 1000  # this test is about the other three
+    assert quality_warnings(measure_quality(small), limits) == []
     blurred = make_small(sharp.filter(ImageFilter.GaussianBlur(5)))
-    assert "The photo looks blurred." in quality_warnings(blurred, limits)
+    assert "The photo looks blurred." in quality_warnings(measure_quality(blurred), limits)
     dark = make_small(sharp.point(lambda value: value // 5))
-    assert "The photo is very dark." in quality_warnings(dark, limits)
+    assert "The photo is very dark." in quality_warnings(measure_quality(dark), limits)
     flat = Image.new("RGB", (256, 256), "white")
-    assert "The photo has very little contrast." in quality_warnings(flat, limits)
+    assert "The photo has very little contrast." in quality_warnings(measure_quality(flat), limits)
 
 
 def test_quality_limits_are_the_first_percentile():
-    measured = [dict.fromkeys(("sharpness", "brightness", "contrast"), n) for n in range(101)]
-    assert choose_limits(measured) == {"sharpness": 1, "brightness": 1, "contrast": 1}
+    names = ("sharpness", "brightness", "contrast", "noise")
+    measured = [dict.fromkeys(names, n) for n in range(101)]
+    assert choose_limits(measured) == {
+        "sharpness": 1,
+        "brightness": 1,
+        "contrast": 1,
+        "noise": 99,
+    }
+
+
+def test_noise_estimate_finds_the_real_strength():
+    """Grey noise of a known strength on a flat and on a smooth picture."""
+    noise = np.random.default_rng(0).normal(0, 12, (256, 256))
+    ramp = np.linspace(60, 190, 256) * np.ones((256, 1))
+    for picture in (np.full((256, 256), 128.0), ramp):
+        assert estimate_noise(np.uint8(picture)) < 1
+        assert estimate_noise(np.uint8(picture + noise)) == pytest.approx(12, rel=0.05)
+
+
+def grainy_photo(seed: int, strength: float = 4) -> Image.Image:
+    """Real photos always have a little texture; the plain dummy images have none."""
+    pixels = np.asarray(make_small(dummy_image(seed)))
+    grain = np.random.default_rng(seed).normal(0, strength, pixels.shape)
+    return Image.fromarray(np.clip(pixels + grain, 0, 255).astype(np.uint8))
+
+
+def test_only_a_noisy_photo_exceeds_the_noise_limit():
+    limits = choose_limits([measure_quality(grainy_photo(n)) for n in range(20)])
+    small = grainy_photo(50, strength=3)
+    clean_photo, blurred, noisy = (
+        measure_quality(damage(small, condition, 1)) for condition in ("clean", "blur", "noise")
+    )
+    assert not is_noisy(clean_photo, limits) and not is_noisy(blurred, limits)
+    assert is_noisy(noisy, limits)
+    assert NOISE_MESSAGE in quality_warnings(noisy, limits)
+    # The reason for this check: noise looks extra sharp to the blur check.
+    assert noisy["sharpness"] > clean_photo["sharpness"]
+
+
+# --- the noise rule -------------------------------------------------------------------
+
+
+def test_noise_turns_normal_into_not_sure_and_keeps_alert():
+    probabilities = np.array([row(NORMAL, 0.99), row(FIRE, 0.99), row(FIRE, 0.5)])
+    noisy = np.ones(3, dtype=bool)
+    assert decide(probabilities, 0.8, 0.8, noisy).tolist() == [NOT_SURE, ALERT, NOT_SURE]
+    assert decide(probabilities, 0.8, 0.8, ~noisy).tolist() == [NORMAL_STATUS, ALERT, NOT_SURE]
+
+
+def test_noise_check_is_part_of_the_choice_of_t_normal():
+    """A missed disaster that the noise check catches needs no higher threshold."""
+    probabilities = np.array([row(NORMAL, 0.95)] * 100 + [row(NORMAL, 0.8)] * 5)
+    probabilities = np.vstack([probabilities, [row(FIRE, 0.9)] * 45])
+    true = np.array([NORMAL] * 100 + [FIRE] * 50)
+    noisy = np.zeros(150, dtype=bool)
+    assert choose_t_normal(probabilities, true, 0.5, noisy) == (0.81, True, True)
+    noisy[100:105] = True
+    assert choose_t_normal(probabilities, true, 0.5, noisy) == (0.50, True, True)
+    noisy[:11] = True  # 11% of the normal photos: the 10% limit counts these too
+    assert choose_t_normal(probabilities, true, 0.5, noisy) == (0.50, True, False)
+
+
+def test_cross_fitting_applies_the_noise_check_and_counts_it():
+    true = np.repeat(np.arange(5), 20)
+    logits = np.eye(5)[true] * 8
+    logits[0] = np.eye(5)[NORMAL] * 8  # one disaster that looks normal
+    rows = pd.DataFrame(
+        {"class": np.array(CLASSES)[true], "group_id": [f"g{n}" for n in range(100)]}
+    )
+    noisy = np.zeros(100, dtype=bool)
+    before = cross_fit(logits, true, noisy, rows)
+    assert before["moved"].tolist() == [0, 0]
+    assert before["measured"]["missed_count"] == 1
+    noisy[[0, 1, -1]] = True  # the hidden disaster, a clear disaster and a normal photo
+    after = cross_fit(logits, true, noisy, rows)
+    assert after["moved"].tolist() == [1, 1]
+    assert after["measured"]["missed_count"] == 0
+    assert after["measured"]["normal_not_sure"] == 1 / 20
 
 
 # --- the 4-of-5 rule ------------------------------------------------------------------
@@ -195,7 +291,7 @@ def make_frames(text: str) -> list[FrameResult]:
     for second, letter in enumerate(text):
         status, top, confidence = kinds[letter]
         probabilities = np.array(row(top, confidence + second / 1000))
-        prediction = Prediction(status, probabilities, [], dummy_image(0))
+        prediction = Prediction(status, probabilities, [], False, dummy_image(0))
         frames.append(FrameResult(second, float(second), prediction))
     return frames
 

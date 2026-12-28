@@ -13,7 +13,7 @@ from skyrescue.data.common import CLASSES, GOLDEN_CSV, SPLIT_CSV, DataError, wri
 from skyrescue.data.inspect import load_image
 from skyrescue.demo import golden
 from skyrescue.demo.app import analyse_photo
-from skyrescue.demo.calibrate import REPORT, collect_logits
+from skyrescue.demo.calibrate import REPORT, collect_outputs
 from skyrescue.demo.calibrate import main as calibrate_main
 from skyrescue.demo.gradcam import CELL, compute_heatmap, draw_heatmap, stretch_cells
 from skyrescue.demo.predictor import (
@@ -26,10 +26,11 @@ from skyrescue.demo.predictor import (
     seen_area,
     to_tensor,
 )
+from skyrescue.demo.quality import NOISE_MESSAGE
 from skyrescue.demo.robustness import REPORT as ROBUSTNESS_REPORT
 from skyrescue.demo.robustness import damage
 from skyrescue.demo.robustness import main as robustness_main
-from skyrescue.demo.rules import to_probabilities
+from skyrescue.demo.rules import ALERT, NOT_SURE, to_probabilities
 from skyrescue.train.dataset import plain_transform, select_split
 from skyrescue.train.report import SUMMARY_MD
 from skyrescue.train.run import CHECKPOINT_FILE, CONFIG_FILE, read_json, write_json
@@ -73,6 +74,34 @@ def test_missing_settings_name_the_command(demo_project):
         load_predictor(demo_project)
 
 
+def test_settings_from_before_the_noise_check_ask_for_calibrate(demo_project):
+    path = demo_project / SETTINGS_JSON
+    settings = read_json(path)
+    del settings["quality_limits"]["noise"]
+    write_json(settings, path)
+    with pytest.raises(DataError, match="no noise limit.*demo.calibrate"):
+        load_predictor(demo_project)
+
+
+def test_predictor_never_calls_a_noisy_photo_normal(predictor):
+    """The real way through the demo, with a model that is pushed to one answer."""
+    photo = dummy_image(4)
+    predictor.settings |= {"temperature": 1.0, "t_alert": 0.8, "t_normal": 0.8}
+    limits = predictor.settings["quality_limits"]
+    bias = predictor.model.fc.bias.data
+    for class_name, noisy_status in (("normal", NOT_SURE), ("fire", ALERT)):
+        bias[:] = 0
+        bias[CLASSES.index(class_name)] = 100
+        limits["noise"] = 1000
+        calm = predictor.predict(photo)
+        assert calm.status == ("NORMAL" if class_name == "normal" else ALERT)
+        assert NOISE_MESSAGE not in calm.warnings
+        limits["noise"] = -1
+        noisy = predictor.predict(photo)
+        assert noisy.status == noisy_status and noisy.class_name == class_name
+        assert NOISE_MESSAGE in noisy.warnings
+
+
 def test_another_model_file_gives_a_warning(demo_project):
     assert load_predictor(demo_project).warning == ""
     path = demo_project / MODEL_DIR / CHECKPOINT_FILE
@@ -112,7 +141,8 @@ def test_demo_and_evaluation_give_identical_predictions(demo_template, predictor
     table = pd.read_csv(demo_template / SPLIT_CSV, dtype=str)
     val = select_split(table, "val").head(5)
     predictor.settings["view"] = view
-    logits = collect_logits(predictor.model, val, demo_template)[view]
+    limits = predictor.settings["quality_limits"]
+    logits = collect_outputs(predictor.model, val, demo_template, limits)[0][view]
     measured = to_probabilities(logits, predictor.settings["temperature"])
     for expected, path in zip(measured, val["path"], strict=True):
         file = demo_template / path
@@ -175,8 +205,16 @@ def test_calibrate_writes_settings_and_report(demo_template):
     settings = load_settings(demo_template)
     assert 0.5 <= settings["t_alert"] <= 0.95 and 0.5 <= settings["t_normal"] <= 0.99
     text = (demo_template / REPORT).read_text(encoding="utf-8")
-    for part in ("Cross-fitted", "best epoch", "Missed disasters", "plain rule", "NOT met"):
+    for part in (
+        "Cross-fitted",
+        "best epoch",
+        "Missed disasters",
+        "plain rule",
+        "NOT met",
+        "noise limit",
+    ):
         assert part in text
+    assert "NOT met" in text
 
 
 def test_calibrate_and_robustness_never_open_test_photos(demo_project):
