@@ -40,6 +40,16 @@ Plain rule, for comparison:
 | traffic | 72 | 97.2% | 0.0% | 2.8% | 0.0% |
 | normal | 657 | 97.1% | 2.9% | - | 0.0% |
 
+### What the noise check does to clean photos
+
+A photo above the noise limit is never called NORMAL. An ALERT stays an ALERT. This check is already part of our rule in all tables here, and of the choice of t_normal.
+
+- Validation photos above the noise limit: 10 of 963
+- Moved from NORMAL to NOT SURE, cross-fitted: 0 (0 normal photos and 0 disasters)
+- The same with the final values: 0 (0 normal photos and 0 disasters)
+
+The others above the limit were already ALERT or NOT SURE.
+
 ### Why these numbers are still slightly too good
 
 - The best epoch of the model was also chosen on these validation photos.
@@ -100,10 +110,11 @@ If they differ a lot, the thresholds depend on a few photos.
 
 ## Photo quality limits
 
-The 1st percentile of the training photos. A photo below a limit gets a warning; its class does not change.
+From the training photos: percentile 1 for sharpness, brightness and contrast, percentile 99 for noise. Beyond a limit the photo gets a warning. Only the noise limit also changes a status: NORMAL becomes NOT SURE.
 
-| measurement | limit |
-| --- | --- |
-| sharpness | 24.9 |
-| brightness | 18.1 |
-| contrast | 16.7 |
+| measurement | warning if | limit |
+| --- | --- | --- |
+| sharpness | below | 24.9 |
+| brightness | below | 18.1 |
+| contrast | below | 16.7 |
+| noise | above | 9.4 |
