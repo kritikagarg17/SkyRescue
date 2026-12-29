@@ -27,6 +27,8 @@ Rules for this project:
 - Never commit or republish any dataset image. That includes previews and example pictures.
 - Some photos carry stock-photo watermarks, so other people may own the rights. This is one more reason
   never to publish them. It is also a possible shortcut for the model, see [SPRINT2.md](SPRINT2.md).
+- Synthetic flood photos, training grids and review sheets are made from dataset photos. The same rule
+  counts for them: they stay in Drive or `data/`. Public examples come from own or openly licensed photos.
 - `data/` and all image and zip files are gitignored. Do not force-add them.
 
 ## Files
@@ -39,6 +41,8 @@ Rules for this project:
 | `data/interim/pairs_preview.png` | no | example pairs, used to choose the threshold |
 | `data/interim/golden_sheet_*.png` | no | numbered golden photos, used to check their labels |
 | `data/processed/` | no | small copies for training, shorter side 256 pixels |
+| `data/processed/gan/` | no | synthetic flood photos, made from dataset photos |
+| `splits/synthetic_v1.csv` | after a passed review | paths, hashes and parents of the synthetic photos, no images |
 | `reports/*.md` | yes | counts and file names, no images |
 | `reports/figures/*.png` | yes | charts only, never photos |
 | `splits/split_v1.csv` | yes | the split, no images |

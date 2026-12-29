@@ -1,4 +1,4 @@
-"""The Colab notebook cannot run here, but its structure and syntax can be checked."""
+"""The Colab notebooks cannot run here, but their structure and syntax can be checked."""
 
 import ast
 import json
@@ -8,7 +8,8 @@ import pytest
 
 FOLDER = Path(__file__).parents[1] / "notebooks"
 SPRINT_1, SPRINT_3 = "sprint1_colab.ipynb", "sprint3_few_floods_colab.ipynb"
-both = pytest.mark.parametrize("name", [SPRINT_1, SPRINT_3])
+GAN = "sprint3_gan_colab.ipynb"
+every = pytest.mark.parametrize("name", [SPRINT_1, SPRINT_3, GAN])
 
 
 def load_cells(name):
@@ -17,7 +18,7 @@ def load_cells(name):
     return notebook["cells"]
 
 
-@both
+@every
 def test_code_is_valid_and_has_no_outputs(name):
     """Saved outputs could contain dataset photos, so they must never be committed."""
     for cell in load_cells(name):
@@ -27,7 +28,7 @@ def test_code_is_valid_and_has_no_outputs(name):
             ast.parse("".join(cell["source"]))
 
 
-@both
+@every
 def test_every_code_cell_follows_an_explanation(name):
     kinds = [cell["cell_type"] for cell in load_cells(name)]
     for index, kind in enumerate(kinds):
@@ -35,7 +36,7 @@ def test_every_code_cell_follows_an_explanation(name):
             assert kinds[index - 1] == "markdown"
 
 
-@both
+@every
 def test_uses_main_by_default_and_never_remakes_the_split(name):
     code = "\n".join("".join(c["source"]) for c in load_cells(name) if c["cell_type"] == "code")
     assert 'BRANCH = "main"' in code
@@ -54,3 +55,22 @@ def test_sprint_3_only_reads_the_sprint_1_folder():
     assert '"--baseline-runs",\n    BASELINE,' in code
     assert code.count('"B50",\n    "B20",') == 2
     assert '"A"' not in code and '"B",' not in code
+
+
+def test_gan_notebook_checks_space_first_and_waits_for_the_person():
+    """Run all must stop after the grids, before anything is chosen or generated."""
+    code = ["".join(c["source"]) for c in load_cells(GAN) if c["cell_type"] == "code"]
+
+    def place(text):
+        return next(number for number, cell in enumerate(code) if text in cell)
+
+    training = [n for n, cell in enumerate(code) if "gan.train" in cell and "--smoke" not in cell]
+    assert place("drive.mount") < place("gan.space") < training[0] < place('"grids"')
+    assert place('"grids"') < place("SNAPSHOT = None") < place("gan.generate")
+    assert place("gan.generate") < place("REJECTED = None") < place("gan.report")
+    for name, command in (("SNAPSHOT", "gan.choose"), ("REJECTED", '"--reject"')):
+        cell = code[place(f"{name} = None")]
+        assert cell.index("raise RuntimeError") < cell.index(command)
+    assert 'OUT = "/content/drive/MyDrive/SkyRescue/gan"' in "\n".join(code)
+    assert "ATTEMPT = 1" in code[0]
+    assert "train.run" not in "\n".join(code)  # no classifier in this part

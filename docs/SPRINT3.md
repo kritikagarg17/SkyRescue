@@ -1,10 +1,27 @@
-# Sprint 3, part 1: do few flood photos hurt?
+# Sprint 3
 
-This is a learning project and not for real emergencies. There is no GAN in this part.
+This is a learning project and not for real emergencies.
+
+- [Part 1: do few flood photos hurt?](#part-1-do-few-flood-photos-hurt) Done. Yes, so we use 50.
+- [Part 2: a GAN that paints floods](#part-2-a-gan-that-paints-floods) Code ready, training not run yet.
+
+# Part 1: do few flood photos hurt?
+
+There is no GAN in this part.
 
 ## Results
 
-Training: not run yet. After the runs, the results are in `reports/few_floods_summary.md`.
+All six new runs are finished. Numbers are from validation, over three seeds:
+
+| arm | floods found | flood recall | below arm B |
+| --- | --- | --- | --- |
+| B, all 368 flood photos | 222 of 237 | 93.7% | |
+| B50 | 194 of 237 | 81.9% | 11.8 points |
+| B20 | 153 of 237 | 64.6% | 29.1 points |
+
+**Decision: use 50 flood photos.** The rule below asks for a gap of at least 5 points, and B50 is 11.8
+points below B. Most missed floods were called normal: 37 of 43 for B50. The seeds of B50 differ a lot,
+from 75.9% to 91.1%. All tables: [few_floods_summary.md](../reports/few_floods_summary.md)
 
 ## The question
 
@@ -83,3 +100,121 @@ Then a small gap could also come from the versions.
 
 Open [sprint3_few_floods_colab.ipynb](../notebooks/sprint3_few_floods_colab.ipynb) in Google Colab. It
 writes to `MyDrive/SkyRescue/sprint3` and only reads arm B from `MyDrive/SkyRescue/sprint1`.
+
+# Part 2: a GAN that paints floods
+
+## Results
+
+Training, snapshot choice and review: not run yet. Afterwards the results are in `reports/gan_summary.md`.
+
+## The question
+
+Can a network learn from only 50 flood photos to paint a believable flood into a normal photo? This part
+only makes and judges pictures. **No classifier sees a fake yet.** Whether the fakes help is a separate
+experiment.
+
+## CycleGAN in simple words
+
+We have normal photos and flood photos, but never the same place dry and flooded. So we cannot show the
+network the right answer. CycleGAN works without such pairs. It has four networks:
+
+- **Two painters (generators).** One turns normal into flood, the other turns flood into normal.
+- **Two judges (discriminators).** One tells real floods from painted ones, the other does the same for
+  normal photos.
+
+Painter and judge train against each other. The judge gets better at finding fakes, so the painter must
+paint better ones. We need the second painter only to check the first one, see "cycle loss".
+Code: [networks.py](../src/skyrescue/gan/networks.py)
+
+## The losses
+
+A loss is a number that says how wrong a network is. Training makes it smaller.
+
+| loss | weight | question | without it |
+| --- | --- | --- | --- |
+| GAN loss | 1 | Does the judge believe the fake? | nothing would look like a flood |
+| Cycle loss | 10 | Normal to flood and back: is it the first photo again? | the painter could show any flood photo, with another scene |
+| Identity loss | 5 | Does a flood photo stay the same if we ask for a flood? | the painter could change colours for no reason |
+
+- **Judge's loss:** a real photo should score 1, a fake 0. We use the squared distance (least squares).
+  The painter wants its fake to score 1.
+- **Cycle and identity loss** use the plain pixel difference. It gives less blurry pictures than squares.
+
+The losses do **not** show whether the pictures are good. If both sides improve equally, the numbers hardly
+move. So a person looks at the grids. Code: [losses.py](../src/skyrescue/gan/losses.py)
+
+## Why it is built this way
+
+**Nearest-neighbour upsampling plus convolution.** The usual transposed convolution can leave a
+checkerboard pattern. A classifier could learn the pattern instead of the water.
+
+**A judge for 70x70 pixels.** It gives a score for many small pieces instead of one for the whole photo.
+That suits texture such as water, and it needs fewer weights.
+
+**Instance norm.** It evens out each photo alone. That works with one photo per step.
+
+**A pool of 50 old fakes.** Half of the time the judge sees an older fake. It then does not forget earlier
+tricks of the painter.
+
+**Pieces for training, whole photos for the results.** Training uses random 192-pixel squares, half of them
+mirrored, from the copies with a shorter side of 256. The fakes are made from the whole photo at the same
+scale, so nothing is enlarged and made blurry.
+
+**Learning rate.** Constant at 0.0002 for 20,000 steps, then in a straight line down to 0.
+
+## Which photos the GAN sees
+
+- **Floods:** only the 50 in [few_floods_v1.csv](../splits/few_floods_v1.csv).
+- **Normals:** 2,360 real train photos, one per near-duplicate group. Train has 2,366 groups with a normal
+  photo. We leave out six that also hold a disaster photo. In one of them it is a flood photo outside our 50.
+
+Every photo is opened by `AllowedPhotos` in [data.py](../src/skyrescue/gan/data.py). It stops if a photo is
+not on the list, so validation and test photos cannot get in.
+
+## When Colab disconnects
+
+Every 2,000 steps the training saves all networks, optimizers, scalers, both pools, the random states, the
+losses and the step. The new file replaces the old one only when it is complete. The learning rate, the
+photos and the crops are calculated from the step number. On a processor, a test shows that stopping and
+continuing gives exactly the same result. A GPU can differ slightly.
+
+Before the training, the notebook asks for 8 GB of free space, because Drive may keep every replaced file in
+the trash. When you continue, everything this attempt has written so far is subtracted, including the
+replaced files. At least 1 GB must always be free, except when the training is finished.
+
+## Rules that were fixed before the training
+
+1. **Snapshot:** a person chooses step 20,000, 25,000, 30,000, 35,000 or 40,000 from the grids of 12 train
+   photos and writes down why. When fakes exist, the choice is locked.
+2. **Fakes:** 318 from different groups, chosen with seed 42. With the 50 real ones that makes 368, as in arm
+   B. Nobody removes bad ones by hand.
+3. **Review:** 100 random fakes beside their originals. Reject means: no believable flood water, melted or
+   impossible buildings, or strong artefacts. **At most 50% rejected: the attempt passes.**
+4. **Second and last attempt:** only if the first one fails, and with one change. Everything the judges see
+   is first changed at random in colour, position and with a covered square. Then they cannot simply learn the
+   50 flood photos by heart. If this fails too, we report that.
+
+## Warnings
+
+They never change a result. The limits were fixed before the training.
+
+| warning | limit |
+| --- | --- |
+| Mode collapse: the fakes all look alike | they differ less than 25% as much as their originals |
+| Lazy generator: hardly anything is painted | the average pixel change is below 2% |
+| Fakes are blurrier than real floods | median sharpness below half |
+| Fakes are noisier than real floods | median noise above double |
+
+The last two matter most. If blur gives a fake away, a classifier can learn "blurry means flood".
+
+## What to keep in mind when reading the result
+
+- Each flood photo is used about 800 times. The judge can learn 50 photos by heart.
+- One person makes the review and knows which picture is the fake.
+- A warning limit is a simple number. No warning does not mean that the fakes are good.
+- The GAN is trained once, with one seed.
+
+## How to run it
+
+Open [sprint3_gan_colab.ipynb](../notebooks/sprint3_gan_colab.ipynb) in Google Colab. It writes to
+`MyDrive/SkyRescue/gan/attempt1`. "Run all" stops after the grids and waits for your choice.
