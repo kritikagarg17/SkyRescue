@@ -26,6 +26,14 @@ MAX_MB = 200
 CACHE_CHECK_SECONDS, CACHE_AGE_SECONDS = 600, 3600
 # Without Gradio's "share" button, which would upload a picture to a public website.
 IMAGE_BUTTONS = ["download", "fullscreen"]
+# Gradio forces square tiles in a box of fixed height, so a wide key frame had a large empty area
+# above it and its caption was cut off. These rules let every tile be as high as its picture.
+KEY_FRAME_CLASS = "key-frames"
+PAGE_CSS = f"""
+.{KEY_FRAME_CLASS} .grid-wrap {{ max-height: none !important; }}
+.{KEY_FRAME_CLASS} .thumbnail-lg {{ aspect-ratio: auto !important; }}
+.{KEY_FRAME_CLASS} .thumbnail-lg > img {{ height: auto !important; max-height: 460px; }}
+"""
 EVENT_HEADERS = ["start", "end", "status", "class", "highest confidence"]
 
 
@@ -196,6 +204,8 @@ def build_app(predictor: Predictor, work: Path):
             events = gr.Dataframe(headers=EVENT_HEADERS, label="Events", interactive=False)
             gallery = gr.Gallery(
                 label="Key frame of each event",
+                elem_classes=KEY_FRAME_CLASS,
+                height="auto",
                 columns=2,
                 object_fit="contain",
                 fit_columns=False,
@@ -236,6 +246,7 @@ def start(root: Path) -> None:
             share=False,
             max_file_size=f"{MAX_MB}mb",
             theme=theme,
+            css=PAGE_CSS,
         )
 
 

@@ -137,7 +137,7 @@ def test_synthetic_images_are_allowed_in_train_only(table):
 
 def test_sampler_draws_classes_equally():
     labels = [0] * 50 + [1] * 50 + [2] * 50 + [3] * 50 + [4] * 4800
-    drawn = [labels[index] for index in balanced_sampler(labels, seeded_generator(0))]
+    drawn = [labels[index] for index in balanced_sampler(labels, seeded_generator(0), len(labels))]
     assert len(drawn) == len(labels)
     shares = np.bincount(drawn) / len(drawn)
     assert shares == pytest.approx([0.2] * 5, abs=0.03)

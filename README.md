@@ -11,7 +11,8 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 | --- | --- | --- |
 | 0 | Download, check and split the data | done, see [split summary](reports/split_summary.md) |
 | 1 | ResNet-18 baseline classifier | done: validation macro-F1 0.947 (arm A) and 0.946 (arm B), a tie, see [baseline summary](reports/baseline_summary.md) |
-| 2 | Photo and video demo | before the noise check: 2.3% of validation disasters missed (cross-fitted), against 4.9% without our rule; with the noise check: not run yet. See [Sprint 2](docs/SPRINT2.md) |
+| 2 | Photo and video demo | done: 2.3% of validation disasters missed (cross-fitted), against 4.9% without our rule, see [Sprint 2](docs/SPRINT2.md) |
+| 3, part 1 | Do few flood photos hurt the classifier? | code ready, training not run yet, see [Sprint 3](docs/SPRINT3.md) |
 | later | CycleGAN (normal to flood), tested in a fair experiment | not started |
 
 ## Set up (Windows PowerShell, Python 3.11 or newer)
@@ -44,6 +45,12 @@ The split is already made and locked, so to train you need only steps 1 and 5.
 
 Open [notebooks/sprint1_colab.ipynb](notebooks/sprint1_colab.ipynb) in Google Colab with a GPU and
 choose Run all. [docs/SPRINT1.md](docs/SPRINT1.md) explains the ideas and how to read the results.
+
+## Train with few flood photos
+
+Open [notebooks/sprint3_few_floods_colab.ipynb](notebooks/sprint3_few_floods_colab.ipynb) in Google
+Colab with a GPU and choose Run all. It needs the finished arm B runs of Sprint 1 in your Google Drive.
+[docs/SPRINT3.md](docs/SPRINT3.md) explains the experiment and the decision rule.
 
 ## Run the demo
 
