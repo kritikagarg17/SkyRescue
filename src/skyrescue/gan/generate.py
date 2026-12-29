@@ -12,17 +12,24 @@ import pandas as pd
 from PIL import Image
 
 from skyrescue.data.common import SEED, DataError, file_hash, run_command, write_table
-from skyrescue.data.few_floods import FEW_FLOODS, real_train_floods
 from skyrescue.gan.choose import load_chosen_generator
 from skyrescue.gan.common import (
     FAKE_DIR,
     SYNTHETIC_FILE,
     attempt_folder,
     gan_parser,
+    read_finished_config,
     read_text_table,
     replace_safely,
 )
-from skyrescue.gan.data import AllowedPhotos, read_gan_photos, to_image, to_tensor
+from skyrescue.gan.data import (
+    AllowedPhotos,
+    check_same_floodable,
+    fakes_needed,
+    read_gan_photos,
+    to_image,
+    to_tensor,
+)
 from skyrescue.gan.networks import repaint
 from skyrescue.train.prepare import JPEG_QUALITY, PROCESSED_PREFIX
 
@@ -40,11 +47,6 @@ COLUMNS = [
 
 def fake_path(attempt: int, number: int) -> str:
     return f"{PROCESSED_PREFIX}gan/attempt{attempt}/fake_{number:03d}.jpg"
-
-
-def fakes_needed(split: pd.DataFrame) -> int:
-    """Fill up the 50 real floods to as many as arm B has: 368 - 50 = 318."""
-    return len(real_train_floods(split)) - FEW_FLOODS
 
 
 def choose_parents(normals: pd.DataFrame, count: int, seed: int = SEED) -> pd.DataFrame:
@@ -100,9 +102,13 @@ def copy_to_project(table: pd.DataFrame, folder: Path, root: Path) -> None:
 
 def read_synthetic(root: Path, folder: Path) -> pd.DataFrame:
     """Read the table of one attempt and check it against the split."""
-    split, _, _ = read_gan_photos(root)
+    config = read_finished_config(folder)
+    check_same_floodable(root, config)
+    split, normals, _ = read_gan_photos(root, config["attempt"])
     table = read_text_table(folder / SYNTHETIC_FILE, made_by="generate")
     check_synthetic(table, split)
+    if not table["parent_image"].isin(normals["path"]).all():
+        raise DataError(f"{SYNTHETIC_FILE} is wrong: the GAN may not use one of the parents.")
     return table
 
 
@@ -118,7 +124,8 @@ def generate(root: Path, out: Path, attempt: int, snapshot: int) -> None:
         print(f"The {len(table)} fakes already existed. They were checked and copied.")
         return
 
-    split, normals, floods = read_gan_photos(root)
+    check_same_floodable(root, read_finished_config(folder))
+    split, normals, floods = read_gan_photos(root, attempt)
     photos = AllowedPhotos(root, normals, floods)
     parents = choose_parents(normals, fakes_needed(split))
     rows = []

@@ -18,7 +18,8 @@ emergency tool.
 - Sprint 3, part 1 (do few flood photos hurt? arms B50 and B20): done, 6 of 6 runs. Floods found over
   three seeds: B 222 of 237 (93.7%), B50 194 (81.9%), B20 153 (64.6%). Decision by the fixed rule: use
   50 flood photos. See `reports/few_floods_summary.md`.
-- Sprint 3, part 2 (CycleGAN, normal to flood): code ready, training and review not run yet. See
+- Sprint 3, part 2 (CycleGAN, normal to flood): attempt 1 failed its review, 51 of 100 rejected with a
+  limit of 50. Attempt 2, the last one: code ready, picking, training and review not run yet. See
   `docs/SPRINT3.md`.
 - Training a classifier on fakes, and later sprints: not started. Do not write that code before the user
   starts that part.
@@ -37,8 +38,13 @@ emergency tool.
   in Drive; arm B is not trained again.
 - The GAN may see only the 50 listed floods and one real train normal per pure group. Every photo goes
   through `AllowedPhotos` in `gan/data.py`. Validation and test photos must never reach it.
+  Attempt 2 may use only the normals in `splits/floodable_v1.csv`.
+- `splits/floodable_v1.csv` is picked by the user only. It is final once attempt 2 has started.
+- Keep every file and result of attempt 1 unchanged, and its code path working exactly as before.
 - Fixed before the GAN training: at most 50% of 100 random fakes rejected means that the attempt passes.
-  Otherwise there is one last attempt, whose only change is augmentation for the discriminators.
+  Otherwise there is one last attempt. It has two changes: augmentation for the discriminators
+  (planned) and only floodable originals (decided by the user after seeing attempt 1). Always say so,
+  and that we cannot tell which change helped.
 - The user chooses the snapshot from the grids and reviews the fakes. Never filter fakes by hand. Never
   change the limits of the GAN warnings after seeing a picture.
 - Fakes, grids, review sheets and GAN weights stay in Drive or `data/`. Never commit them.
@@ -78,7 +84,9 @@ python -m skyrescue.train.run --arms A B B50 B20 --seeds 42 43 44 --out FOLDER [
 python -m skyrescue.train.report --runs FOLDER
 python -m skyrescue.train.few_floods_report --baseline-runs SPRINT1 --runs SPRINT3
 python -m skyrescue.gan.space --out GAN [--attempt 2]
-python -m skyrescue.gan.train --out GAN [--attempt 2] [--smoke]
+python -m skyrescue.gan.floodable [--out GAN] [--force] [--check]
+python -m skyrescue.gan.train --out GAN [--attempt 2] [--smoke] [--hours N]
+python -m skyrescue.gan.kaggle start --input FOLDER --out GAN | pack --out GAN
 python -m skyrescue.gan.choose --out GAN --snapshot N --reason "TEXT"
 python -m skyrescue.gan.generate --out GAN --snapshot N
 python -m skyrescue.gan.review --out GAN [--reject NUMBERS]

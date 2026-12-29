@@ -24,6 +24,7 @@ from skyrescue.gan.common import (
     CHOICE_FILE,
     DONE_FILE,
     FAKE_DIR,
+    FLOODABLE_CSV,
     LOSSES_FILE,
     REVIEW_FILE,
     SESSIONS_FILE,
@@ -31,10 +32,11 @@ from skyrescue.gan.common import (
     WATCH_FILE,
     attempt_folder,
     read_finished_config,
+    read_text_table,
 )
-from skyrescue.gan.data import read_gan_photos
+from skyrescue.gan.data import check_same_floodable, read_gan_photos
 from skyrescue.gan.generate import read_synthetic
-from skyrescue.gan.review import MOST_REJECTED
+from skyrescue.gan.review import MOST_REJECTED, RULES
 from skyrescue.gan.watch import find_warnings
 from skyrescue.train.prepare import processed_path
 from skyrescue.train.report import FIGURES_DIR, GRID, INK, QUIET_INK, save_figure
@@ -57,6 +59,25 @@ PANELS = [
     ("There and back again", ["cycle_flood", "cycle_normal"]),
     ("Leave it as it is", ["identity_flood", "identity_normal"]),
 ]
+# Attempt 1 was saved with this example text. Only that run gets the notes below.
+UNFILLED_REASON = "PUT YOUR OWN SENTENCE HERE"
+NOTES_ATTEMPT_1 = """### Notes about the choice and the review
+
+These notes come from the person who did both. The saved files do not show them.
+
+- The reason above is example text that was left in by mistake. Step 30000 was suggested by an AI
+  assistant that looked at the grids.
+- The 100 fakes were reviewed twice. First 34 were rejected, which would have passed. Then an AI
+  second reviewer disagreed on 7 of 16 fakes, the rule was made clearer, and 51 were rejected. The
+  second review counts."""
+CHANGES_ATTEMPT_2 = """### What is different from attempt 1
+
+1. Augmentation for the judges. This was planned before attempt 1.
+2. Only floodable originals, picked by a person: {count} of {viewed} viewed photos. **This was
+   decided after seeing attempt 1.** Many of its originals could not flood, such as sky or open sea.
+
+Both changes came together, so we cannot tell which one helped or hurt. The review question was also
+made clearer, so the two reject rates are not strictly comparable. This is the last attempt."""
 COLOURS = {"flood": "#257de0", "normal": "#f47230"}  # still different for colour-blind readers
 
 
@@ -109,10 +130,17 @@ def read_attempt(root: Path, out: Path, attempt: int) -> dict:
     def read_if_there(name: str) -> dict | None:
         return read_json(folder / name) if (folder / name).is_file() else None
 
+    config = read_finished_config(folder)
+    floodable = None
+    if attempt == 2:
+        check_same_floodable(root, config)
+        table = read_text_table(root / FLOODABLE_CSV, made_by="floodable")
+        floodable = {"count": len(table), "viewed": table["viewed"].iloc[0]}
     has_fakes = (folder / SYNTHETIC_FILE).is_file()
     return {
         "attempt": attempt,
-        "config": read_finished_config(folder),
+        "config": config,
+        "floodable": floodable,
         "sessions": read_json(folder / SESSIONS_FILE)["sessions"],
         "losses": pd.read_csv(folder / LOSSES_FILE),
         "watch": pd.read_csv(folder / WATCH_FILE),
@@ -175,14 +203,15 @@ def draw_losses(losses: pd.DataFrame, title: str, path: Path) -> None:
 # --- 4. Text --------------------------------------------------------------------------
 
 
-def describe_review(review: dict | None) -> str:
+def describe_review(review: dict | None, attempt: int) -> str:
     if review is None:
         return f"Review: {NOT_RUN}."
     result = "passes" if review["passed"] else "fails"
+    question = "" if attempt == 1 else f"\n\nThe question: {RULES[attempt]}".replace("?\n", "? ")
     return (
         f"**This attempt {result}.** Rejected: {len(review['rejected'])} of {review['reviewed']} "
         f"({review['reject_rate']:.1%}). The rule was fixed before the training: at most "
-        f"{MOST_REJECTED:.0%} may be rejected."
+        f"{MOST_REJECTED:.0%} may be rejected.{question}"
     )
 
 
@@ -205,15 +234,26 @@ def quality_table(quality: dict[str, dict] | None) -> str:
     return markdown_table(["median of", "photos", *MEASURES], rows)
 
 
+def describe_background(result: dict) -> list[str]:
+    """Add what a reader must know about how this attempt came to be."""
+    if result["attempt"] == 2:
+        return [CHANGES_ATTEMPT_2.format(**result["floodable"])]
+    filled = (result["choice"] or {}).get("reason") != UNFILLED_REASON
+    return [] if filled else [NOTES_ATTEMPT_1]
+
+
 def describe_attempt(result: dict) -> list[str]:
     """Write the part of the report about one attempt."""
     config, attempt = result["config"], result["attempt"]
-    change = "with differentiable augmentation" if config["augment"] else "as first planned"
+    change = "as first planned"
+    if attempt == 2:
+        change = "with differentiable augmentation and only floodable originals"
     warnings = find_all_warnings(result)
     return [
         f"## Attempt {attempt}, {change}",
-        describe_review(result["review"]),
+        describe_review(result["review"], attempt),
         describe_choice(result["choice"]),
+        *describe_background(result),
         "### Warnings",
         "\n".join(f"- {warning}" for warning in warnings) or "None.",
         "### Are the fakes as sharp as real floods?",
@@ -256,7 +296,10 @@ def describe_outcome(results: list[dict]) -> str:
             "Both attempts failed the review. There is no third attempt. This GAN could not make "
             "good enough flood photos from 50 real ones."
         )
-    return "Attempt 1 failed the review. One last attempt with augmentation is allowed."
+    return (
+        "Attempt 1 failed the review. One last attempt is allowed, with augmentation and only "
+        "floodable originals."
+    )
 
 
 def build_summary(results: list[dict]) -> str:
@@ -284,6 +327,11 @@ def report(root: Path, out: Path) -> None:
     attempts = [n for n in ATTEMPTS if (attempt_folder(out, n) / DONE_FILE).is_file()]
     if not attempts:
         raise DataError(f"No finished training found in {out}.")
+    if 1 not in attempts:
+        raise DataError(
+            f"{attempt_folder(out, 1)} is missing. Put attempt1 beside attempt2, because the "
+            "report must also show the attempt that failed."
+        )
     results = [read_attempt(root, out, attempt) for attempt in attempts]
     for result in results:
         name = f"gan_losses_attempt{result['attempt']}.png"

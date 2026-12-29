@@ -4,6 +4,7 @@ Every photo is opened through AllowedPhotos. It refuses everything that is not o
 validation or test photo cannot reach the GAN, not even by mistake.
 """
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -13,12 +14,14 @@ from PIL import Image, ImageOps
 from torch.utils.data import Dataset
 
 from skyrescue.data.common import SEED, SPLIT_CSV, DataError, read_table
-from skyrescue.data.few_floods import read_few_floods
+from skyrescue.data.few_floods import FEW_FLOODS, read_few_floods, real_train_floods
 from skyrescue.data.inspect import load_image
+from skyrescue.gan.common import FLOODABLE_CSV, read_text_table
 from skyrescue.train.prepare import processed_path
 
 FLIP_CHANCE = 0.5
 NORMAL_STREAM, FLOOD_STREAM, CROP_STREAM = 1, 2, 3  # keeps the three random choices independent
+FLOODABLE_COLUMNS = ["path", "sha256", "group_id", "viewed"]
 
 
 # --- Which photos ---------------------------------------------------------------------
@@ -38,10 +41,57 @@ def choose_normals(split: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
     return pd.DataFrame(chosen, columns=split.columns).reset_index(drop=True)
 
 
-def read_gan_photos(root: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Return the whole split, the normal photos for the GAN and the 50 flood photos."""
+def fakes_needed(split: pd.DataFrame) -> int:
+    """Fill up the 50 real floods to as many as arm B has: 368 - 50 = 318."""
+    return len(real_train_floods(split)) - FEW_FLOODS
+
+
+def keep_floodable(root: Path, normals: pd.DataFrame, needed: int) -> pd.DataFrame:
+    """Keep only the normals that a person marked as floodable, and check the saved list."""
+    table = read_text_table(root / FLOODABLE_CSV, made_by="floodable")
+    if table.columns.tolist() != FLOODABLE_COLUMNS:
+        raise DataError(
+            f"{FLOODABLE_CSV.as_posix()} must have the columns {', '.join(FLOODABLE_COLUMNS)}."
+        )
+    problems = []
+    if table["path"].duplicated().any():
+        problems.append("a photo is there twice")
+    if len(table.merge(normals, on=["path", "sha256", "group_id"])) != len(table):
+        problems.append("some rows are not allowed normal photos from train")
+    if len(table) < needed:
+        problems.append(f"it has {len(table)} photos, but {needed} are needed")
+    viewed = table["viewed"].unique().tolist()
+    if len(viewed) != 1 or not viewed[0].isdecimal() or int(viewed[0]) < len(table):
+        problems.append("the number of viewed photos is wrong")
+    if problems:
+        raise DataError(f"{FLOODABLE_CSV.as_posix()} is wrong: {'; '.join(problems)}.")
+    return normals[normals["path"].isin(table["path"])].reset_index(drop=True)
+
+
+def read_gan_photos(
+    root: Path, attempt: int = 1
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Return the whole split, the normal photos for this attempt and the 50 flood photos."""
     split = read_table(root / SPLIT_CSV, made_by="split --threshold N")
-    return split, choose_normals(split), read_few_floods(root, split)
+    normals = choose_normals(split)
+    if attempt == 2:
+        normals = keep_floodable(root, normals, fakes_needed(split))
+    return split, normals, read_few_floods(root, split)
+
+
+def floodable_hash(root: Path) -> str:
+    """Hash the list without its line endings, because git may change those on Windows."""
+    text = (root / FLOODABLE_CSV).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(text).hexdigest()
+
+
+def check_same_floodable(root: Path, config: dict) -> None:
+    """Stop if the list is no longer the one that the training used. Attempt 1 has no list."""
+    expected = config.get("floodable_sha256")
+    if expected and floodable_hash(root) != expected:
+        raise DataError(
+            f"{FLOODABLE_CSV.as_posix()} was changed after attempt 2 started. Restore it from git."
+        )
 
 
 class AllowedPhotos:

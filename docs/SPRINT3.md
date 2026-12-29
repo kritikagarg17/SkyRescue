@@ -3,7 +3,8 @@
 This is a learning project and not for real emergencies.
 
 - [Part 1: do few flood photos hurt?](#part-1-do-few-flood-photos-hurt) Done. Yes, so we use 50.
-- [Part 2: a GAN that paints floods](#part-2-a-gan-that-paints-floods) Code ready, training not run yet.
+- [Part 2: a GAN that paints floods](#part-2-a-gan-that-paints-floods) Attempt 1 failed its
+  review. The last attempt is not run yet.
 
 # Part 1: do few flood photos hurt?
 
@@ -105,7 +106,23 @@ writes to `MyDrive/SkyRescue/sprint3` and only reads arm B from `MyDrive/SkyResc
 
 ## Results
 
-Training, snapshot choice and review: not run yet. Afterwards the results are in `reports/gan_summary.md`.
+**Attempt 1 failed: 51 of 100 fakes rejected, and at most 50 were allowed.** All numbers:
+[gan_summary.md](../reports/gan_summary.md). Attempt 2, the last one: not run yet.
+
+Two things went wrong. Many originals cannot flood, for example sky, open sea, fireworks or northern
+lights. And some fakes only change the colours.
+
+### What to know about the choice and the review of attempt 1
+
+This was reported by the person who did both. The saved files do not show it.
+
+- **The reason was left as a placeholder by mistake.** The report therefore says "PUT YOUR OWN SENTENCE
+  HERE". Step 30000 was suggested by an AI assistant that looked at the grids. `choose` now refuses such
+  texts. The old files stay as they are.
+- **The 100 fakes were reviewed twice.** First 34 were rejected, which would have passed. Then an AI second
+  reviewer looked at 16 of them and disagreed on 7, the rule was made clearer, and 51 were rejected. The
+  second review counts. So the result depends on how strictly the question is read, and it is close to the
+  limit.
 
 ## The question
 
@@ -165,8 +182,9 @@ scale, so nothing is enlarged and made blurry.
 ## Which photos the GAN sees
 
 - **Floods:** only the 50 in [few_floods_v1.csv](../splits/few_floods_v1.csv).
-- **Normals:** 2,360 real train photos, one per near-duplicate group. Train has 2,366 groups with a normal
-  photo. We leave out six that also hold a disaster photo. In one of them it is a flood photo outside our 50.
+- **Normals, attempt 1:** 2,360 real train photos, one per near-duplicate group. Train has 2,366 groups with
+  a normal photo. We leave out six that also hold a disaster photo. In one of them it is a flood photo outside our 50.
+- **Normals, attempt 2:** only those of the 2,360 that a person marked as floodable, see below.
 
 Every photo is opened by `AllowedPhotos` in [data.py](../src/skyrescue/gan/data.py). It stops if a photo is
 not on the list, so validation and test photos cannot get in.
@@ -190,9 +208,42 @@ replaced files. At least 1 GB must always be free, except when the training is f
    B. Nobody removes bad ones by hand.
 3. **Review:** 100 random fakes beside their originals. Reject means: no believable flood water, melted or
    impossible buildings, or strong artefacts. **At most 50% rejected: the attempt passes.**
-4. **Second and last attempt:** only if the first one fails, and with one change. Everything the judges see
+4. **Second and last attempt:** only if the first one fails, and with one change (a second change was added
+   later, see [Attempt 2](#attempt-2-the-last-one)). Everything the judges see
    is first changed at random in colour, position and with a covered square. Then they cannot simply learn the
    50 flood photos by heart. If this fails too, we report that.
+
+## Attempt 2, the last one
+
+It has **two** changes:
+
+1. **Augmentation for the judges.** Planned before attempt 1, see rule 4 above.
+2. **Only floodable originals.** **Decided after seeing attempt 1**, so this is not part of the first plan.
+
+It is still the last attempt. **We cannot tell which change helped or hurt**, because both come together. The
+50 floods, all other settings and the limit of 50% stay the same.
+
+**The list.** `python -m skyrescue.gan.floodable` opens a page on your own computer with 40 allowed normal
+train photos at a time. You click those that fit this rule:
+
+> Seen from above or from a height, with streets, houses, fields or trees on fairly flat ground that water
+> could cover. Not: only sky, only sea or river, steep mountains, close-ups, night photos.
+
+- The order is random but fixed (seed 42 and a second number). Seed 42 alone would show the 318 parents of
+  attempt 1 first, and you have already seen fakes of some of them.
+- Picking ends at 400. With 318 to 399 it ends only when all photos were viewed. So nobody can stop at a
+  convenient moment.
+- The result is `splits/floodable_v1.csv`: paths, hashes, group ids and how many photos were viewed. Commit
+  it before the training. It cannot be replaced once attempt 2 has started. Your computer cannot see Kaggle,
+  so the training also saves the hash of the list, and every later step stops if the list has changed.
+
+**Where it is used.** Training, grids and the 318 parents. So the grids show other photos than in attempt 1.
+
+**The review question is clearer, the limit is the same:** "Is there land in the fake that now looks covered
+by water?" No, unsure or broken means reject. Water that was already in the original does not count.
+
+**Side effects.** With about 400 instead of 2,360 normals, each one is used about 100 times instead of 17.
+And easier originals and a clearer question mean that the two reject rates are not strictly comparable.
 
 ## Warnings
 
@@ -212,9 +263,30 @@ The last two matter most. If blur gives a fake away, a classifier can learn "blu
 - Each flood photo is used about 800 times. The judge can learn 50 photos by heart.
 - One person makes the review and knows which picture is the fake.
 - A warning limit is a simple number. No warning does not mean that the fakes are good.
-- The GAN is trained once, with one seed.
+- Each attempt is trained once, with one seed.
+- The person who picks the floodable photos and reviews the fakes has already seen attempt 1.
 
 ## How to run it
 
-Open [sprint3_gan_colab.ipynb](../notebooks/sprint3_gan_colab.ipynb) in Google Colab. It writes to
-`MyDrive/SkyRescue/gan/attempt1`. "Run all" stops after the grids and waits for your choice.
+**Attempt 1** ran with [sprint3_gan_colab.ipynb](../notebooks/sprint3_gan_colab.ipynb) in Google Colab. It
+wrote to `MyDrive/SkyRescue/gan/attempt1`.
+
+**Attempt 2:**
+
+1. Pick the photos with `python -m skyrescue.gan.floodable`, then commit and push the list.
+2. Run [sprint3_gan_kaggle.ipynb](../notebooks/sprint3_gan_kaggle.ipynb) on Kaggle. Its first cells explain the
+   settings, the input and the two sessions. Everything it writes is in one folder:
+
+   ```
+   /kaggle/working/
+     attempt2.zip          everything from gan/attempt2
+     gan/attempt1/         only the copied review.json
+     gan/attempt2/         config.json, checkpoint.pt, losses.csv, watch.csv, sessions.json, done,
+                           choice.json, synthetic_v1.csv, review_photos.csv, review.json,
+                           snapshots/, grids/, fakes/, review_sheets/
+   ```
+
+   Kaggle shows your input below `/kaggle/input/`, but the folder names in between differ. The notebook
+   searches for `review.json` and `attempt2.zip` and prints where it found them.
+3. Unzip `attempt2.zip` beside `attempt1`, then run `python -m skyrescue.gan.report --out GAN`. It needs both
+   folders, because the report must also show the attempt that failed.

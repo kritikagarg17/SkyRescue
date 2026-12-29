@@ -6,6 +6,7 @@ bent towards a good score.
 Run with: python -m skyrescue.gan.choose --out FOLDER --snapshot N --reason "..."
 """
 
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,6 +26,31 @@ from skyrescue.gan.common import (
 from skyrescue.gan.networks import Generator
 from skyrescue.train.run import read_json, write_json
 
+MIN_WORDS = 4  # enough for one observation, such as "the water follows the streets"
+PLACEHOLDERS = (
+    "your own sentence",
+    "your sentence",
+    "your reason",
+    "your own words",
+    "reason here",
+    "what you saw",
+    "placeholder",
+    "lorem ipsum",
+    "todo",
+    "tbd",
+)
+
+
+def check_reason(reason: str) -> None:
+    """Refuse a reason that nobody wrote. In attempt 1 the example text was saved by mistake."""
+    words = re.findall(r"[^\W\d_]{2,}", reason.lower())
+    text = " ".join(words)
+    if len(set(words)) < MIN_WORDS or any(example in text for example in PLACEHOLDERS):
+        raise DataError(
+            f"Write down your own reason in at least {MIN_WORDS} different words: what did you see "
+            "in the grids?"
+        )
+
 
 def choose(out: Path, attempt: int, snapshot: int, reason: str) -> None:
     """Save the choice. Once fakes exist it is locked, or we could pick the nicest fakes."""
@@ -32,8 +58,6 @@ def choose(out: Path, attempt: int, snapshot: int, reason: str) -> None:
     config = read_finished_config(folder)
     if snapshot not in config["snapshots"]:
         raise DataError(f"No snapshot {snapshot}. Choose one of {config['snapshots']}.")
-    if not reason.strip():
-        raise DataError("Write down your reason, for example what you saw in the grids.")
     path = folder / CHOICE_FILE
     old = read_json(path) if path.is_file() else {}
     if (old.get("snapshot"), old.get("reason")) == (snapshot, reason.strip()):
@@ -43,6 +67,7 @@ def choose(out: Path, attempt: int, snapshot: int, reason: str) -> None:
         raise DataError(
             f"Fakes were already made, so the choice of {old.get('snapshot')} is locked."
         )
+    check_reason(reason)  # not earlier, so that the finished attempt 1 still works as before
     choice = {
         "snapshot": snapshot,
         "reason": reason.strip(),

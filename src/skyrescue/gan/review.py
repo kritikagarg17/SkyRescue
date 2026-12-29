@@ -1,6 +1,6 @@
 """Let a person judge 100 random fakes, and apply the rule that was fixed before the training.
 
-Reject means: no believable flood water, melted or impossible buildings, or strong artefacts.
+The limit is the same for both attempts. The question became clearer for attempt 2, see RULES.
 
 Run with: python -m skyrescue.gan.review --out FOLDER
           python -m skyrescue.gan.review --out FOLDER --reject 3 17 (or --reject alone for none)
@@ -34,6 +34,12 @@ from skyrescue.train.run import read_json, write_json
 
 REVIEWED = 100
 MOST_REJECTED = 0.5  # fixed before the training. More than this and the attempt fails.
+RULES = {
+    1: "Reject a fake for: no believable flood water, melted or impossible buildings, or\n"
+    "strong artefacts.",
+    2: "Is there land in the fake that now looks covered by water?\n"
+    "No, unsure or broken means reject. Water that was already in the original does not count.",
+}
 COLUMNS, ROWS = 2, 4
 PHOTO, GAP, TEXT = (460, 345), 12, 36
 JPEG_QUALITY = 92
@@ -91,8 +97,8 @@ def make_sheets(root: Path, out: Path, attempt: int) -> None:
         )
     replace_safely(folder / REVIEW_PHOTOS_FILE, lambda part: write_table(photos, part))
     print(f"Saved {page} sheets with {len(photos)} fakes in {folder / SHEET_DIR}.")
-    print("Reject a fake for: no believable flood water, melted or impossible buildings, or")
-    print("strong artefacts. Then run the review again with --reject NUMBERS.")
+    print(RULES[attempt])
+    print("Then run the review again with --reject NUMBERS.")
 
 
 def save_review(out: Path, attempt: int, rejected: list[int], replace: bool = False) -> None:

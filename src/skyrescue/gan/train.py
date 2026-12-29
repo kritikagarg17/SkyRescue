@@ -1,6 +1,6 @@
 """Train the CycleGAN. Running the same command again continues where it stopped.
 
-Run with: python -m skyrescue.gan.train --out FOLDER [--attempt 2] [--smoke]
+Run with: python -m skyrescue.gan.train --out FOLDER [--attempt 2] [--smoke] [--hours N]
 """
 
 import itertools
@@ -38,7 +38,14 @@ from skyrescue.gan.common import (
     replace_safely,
     snapshot_path,
 )
-from skyrescue.gan.data import AllowedPhotos, TrainingPieces, read_gan_photos, to_image, to_tensor
+from skyrescue.gan.data import (
+    AllowedPhotos,
+    TrainingPieces,
+    floodable_hash,
+    read_gan_photos,
+    to_image,
+    to_tensor,
+)
 from skyrescue.gan.losses import (
     REAL,
     FakePool,
@@ -287,15 +294,19 @@ def load_checkpoint(model: CycleGan, folder: Path) -> Progress:
 
 
 def make_config(root: Path, attempt: int, settings: dict, smoke: bool) -> dict:
-    """List everything that decides the result."""
-    return {
+    """List everything that decides the result. Attempt 1 keeps exactly the keys it had."""
+    config = {
         "attempt": attempt,
-        "augment": attempt == 2,  # the one planned change
+        "augment": attempt == 2,  # the change that was planned before attempt 1
         **settings,
         "split_sha256": file_hash(root / SPLIT_CSV, "sha256"),
         "few_floods_sha256": file_hash(root / FEW_FLOODS_CSV, "sha256"),
         "smoke": smoke,
     }
+    if attempt == 2:  # the change that was decided after seeing attempt 1
+        read_gan_photos(root, attempt)  # stops with a clear message if the list is missing
+        config["floodable_sha256"] = floodable_hash(root)
+    return config
 
 
 def open_folder(folder: Path, config: dict) -> None:
@@ -368,8 +379,14 @@ def train(
     settings: dict | None = None,
     stop_at: int | None = None,
     workers: int = WORKERS,
+    hours: float | None = None,
 ) -> Path:
-    """Train or continue one attempt and return its folder. stop_at imitates a disconnect."""
+    """Train or continue one attempt and return its folder.
+
+    stop_at imitates a disconnect. hours ends the session cleanly after a save, before a service
+    such as Kaggle ends it by force.
+    """
+    session_start = last_save = time.perf_counter()
     settings = {**SETTINGS, **(settings or {}), **(SMOKE_SETTINGS if smoke else {})}
     if not smoke:
         check_attempt_allowed(out, attempt)
@@ -380,7 +397,7 @@ def train(
         print(f"{folder.name}: training is already finished, nothing to do.")
         return folder
 
-    _, normals, floods = read_gan_photos(root)
+    _, normals, floods = read_gan_photos(root, attempt)
     photos = AllowedPhotos(root, normals, floods)
     print(f"The GAN sees {len(normals)} normal and {len(floods)} flood photos, all from train.")
     grid_photos = choose_grid_photos(photos.normals, config["grid_photos"], config["seed"])
@@ -425,6 +442,12 @@ def train(
             recent = np.mean(progress.losses[-config["save_every"] :], axis=0)
             shown = ", ".join(f"{n} {v:.3f}" for n, v in zip(LOSS_NAMES, recent, strict=True))
             print(f"  Step {step} saved. Average losses: {shown}")
+            now = time.perf_counter()
+            block, last_save = now - last_save, now
+            # Stop now if the next save would probably come too late.
+            if hours and step < config["steps"] and now - session_start + block > hours * 3600:
+                print(f"Stopped after step {step}: the {hours:g} hours are used up. Run again.")
+                break
 
     if progress.step == config["steps"]:
         progress.save_tables(folder)  # again, in case the last session stopped just before
@@ -449,9 +472,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--smoke", action="store_true", help="very short test run, saved in FOLDER_smoke"
     )
+    parser.add_argument(
+        "--hours", type=float, help="stop after the last save that fits into this many hours"
+    )
     args = parser.parse_args(argv)
-    work = smoke_test if args.smoke else train
-    return run_command(lambda: work(args.root, args.out, args.attempt))
+    if args.smoke:
+        return run_command(lambda: smoke_test(args.root, args.out, args.attempt))
+    return run_command(lambda: train(args.root, args.out, args.attempt, hours=args.hours))
 
 
 if __name__ == "__main__":

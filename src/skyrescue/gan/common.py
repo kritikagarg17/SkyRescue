@@ -12,6 +12,9 @@ from skyrescue.train.run import read_json
 
 ATTEMPTS = (1, 2)  # fixed before training: there is no third attempt
 
+# Chosen by a person for attempt 2. It lives in git, because it decides what the GAN sees.
+FLOODABLE_CSV = Path("splits/floodable_v1.csv")
+
 # Files inside the folder of one attempt.
 CONFIG_FILE = "config.json"
 SESSIONS_FILE = "sessions.json"

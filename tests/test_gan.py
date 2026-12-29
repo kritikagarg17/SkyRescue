@@ -27,6 +27,7 @@ from skyrescue.gan.common import (
     CHECKPOINT_FILE,
     DONE_FILE,
     FAKE_DIR,
+    FLOODABLE_CSV,
     LOSSES_FILE,
     REVIEW_FILE,
     SHEET_DIR,
@@ -83,7 +84,7 @@ TINY = {
     "pool_size": 2,
     "grid_photos": 3,
 }
-FLOODS, NORMALS = 55, 12
+FLOODS, NORMALS, FLOODABLE = 55, 12, 7
 
 
 @pytest.fixture(scope="module")
@@ -118,7 +119,15 @@ def template(tmp_path_factory) -> Path:
     columns += ["is_synthetic", "parent_image"]
     write_table(pd.DataFrame(rows, columns=columns), root / SPLIT_CSV)
     save_few_floods(root)
+    write_floodable(root, FLOODABLE)
     return root
+
+
+def write_floodable(root: Path, count: int) -> None:
+    """Mark the first normal photos as floodable, as the picking page would."""
+    normals = choose_normals(read_table(root / SPLIT_CSV, "split")).head(count)
+    table = normals.assign(viewed=count + 2)[["path", "sha256", "group_id", "viewed"]]
+    write_table(table, root / FLOODABLE_CSV)
 
 
 def tiny_train(root: Path, attempt: int = 1, **options) -> Path:
@@ -145,7 +154,7 @@ def trained(trained_template, tmp_path) -> Path:
 
 @pytest.fixture
 def generated(trained) -> Path:
-    choose(trained / "gan", 1, 4, "good water")
+    choose(trained / "gan", 1, 4, "good water on the streets")
     generate(trained, trained / "gan", 1, 4)
     return trained
 
@@ -424,7 +433,7 @@ def test_time_is_measured_and_smoke_is_separate(project, capsys):
     assert "seconds for 5 steps. Estimated time left" in text
     assert "Steps 11 to 20" in text  # it really stopped and continued
     with pytest.raises(DataError, match="smoke"):
-        choose(project / "gan_smoke", 1, 10, "reason")
+        choose(project / "gan_smoke", 1, 10, "water covers the flat streets")
 
 
 # --- Warnings -------------------------------------------------------------------------
@@ -459,19 +468,19 @@ def test_choice_needs_a_reason_and_is_locked_after_generation(trained):
         choose(out, 1, 5, "reason")
     with pytest.raises(DataError, match="reason"):
         choose(out, 1, 4, " ")
-    choose(out, 1, 6, "first idea")
-    choose(out, 1, 4, "better water")
+    choose(out, 1, 6, "first idea with good water")
+    choose(out, 1, 4, "better water between the houses")
     with pytest.raises(DataError, match="recorded snapshot 4"):
         generate(trained, out, 1, 6)
     generate(trained, out, 1, 4)
-    choose(out, 1, 4, "better water")  # the same again, for "Run all"
+    choose(out, 1, 4, "better water between the houses")  # the same again, for "Run all"
     with pytest.raises(DataError, match="locked"):
         choose(out, 1, 6, "nicer fakes")
 
 
 def test_changed_snapshot_is_refused(trained):
     out = trained / "gan"
-    choose(out, 1, 4, "reason")
+    choose(out, 1, 4, "water covers the flat streets")
     shutil.copy(snapshot_path(out / "attempt1", 6), snapshot_path(out / "attempt1", 4))
     with pytest.raises(DataError, match="changed after"):
         generate(trained, out, 1, 4)
@@ -571,6 +580,8 @@ def test_review_then_attempt_2(generated, capsys):
     report(generated, out)
     text = (generated / SUMMARY_MD).read_text(encoding="utf-8")
     assert "Attempt 1, as first planned" in text and "Attempt 2, with diff" in text
+    assert "7 of 9 viewed photos" in text and "after seeing attempt 1" in text
+    assert "Step 30000" not in text  # these notes belong to the real attempt 1 only
     assert "review was changed 1 time" in text
     assert "Review: not run yet." in text
     assert not (generated / SPLIT_SYNTHETIC_CSV).exists()
@@ -598,7 +609,7 @@ def test_report_after_a_passed_review(generated):
 def test_apply_repaints_own_photos_but_no_dataset_photos(trained, tmp_path, monkeypatch):
     monkeypatch.setattr("skyrescue.train.prepare.SHORTER_SIDE", 32)
     out, own, results = trained / "gan", tmp_path / "own", tmp_path / "results"
-    choose(out, 1, 4, "reason")
+    choose(out, 1, 4, "water covers the flat streets")
     save(dummy_image(999), own / "holiday.png")
     apply_module.apply(trained, out, 1, own, results)
     assert [path.name for path in results.iterdir()] == ["holiday.png_flood.jpg"]
