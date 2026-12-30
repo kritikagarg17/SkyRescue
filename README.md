@@ -12,8 +12,9 @@ This is a learning project. It is **not** a real emergency tool and must not be 
 | 0 | Download, check and split the data | done, see [split summary](reports/split_summary.md) |
 | 1 | ResNet-18 baseline classifier | done: validation macro-F1 0.947 (arm A) and 0.946 (arm B), a tie, see [baseline summary](reports/baseline_summary.md) |
 | 2 | Photo and video demo | done: 2.3% of validation disasters missed (cross-fitted), against 4.9% without our rule, see [Sprint 2](docs/SPRINT2.md) |
-| 3, part 1 | Do few flood photos hurt the classifier? | code ready, training not run yet, see [Sprint 3](docs/SPRINT3.md) |
-| later | CycleGAN (normal to flood), tested in a fair experiment | not started |
+| 3, part 1 | Do few flood photos hurt the classifier? | done: yes. Validation flood recall falls from 93.7% to 81.9% with 50 flood photos, see [few floods summary](reports/few_floods_summary.md) |
+| 3, part 2 | CycleGAN (normal to flood), trained and reviewed | attempt 1 failed its review (51 of 100 fakes rejected, limit 50). The last attempt is not run yet, see [Sprint 3](docs/SPRINT3.md) |
+| later | Do the synthetic floods help the classifier? A fair experiment | not started |
 
 ## Set up (Windows PowerShell, Python 3.11 or newer)
 
@@ -51,6 +52,17 @@ choose Run all. [docs/SPRINT1.md](docs/SPRINT1.md) explains the ideas and how to
 Open [notebooks/sprint3_few_floods_colab.ipynb](notebooks/sprint3_few_floods_colab.ipynb) in Google
 Colab with a GPU and choose Run all. It needs the finished arm B runs of Sprint 1 in your Google Drive.
 [docs/SPRINT3.md](docs/SPRINT3.md) explains the experiment and the decision rule.
+
+## Train the GAN
+
+Attempt 2 is the last one. First pick the photos that could flood with `python -m skyrescue.gan.floodable`
+and commit the list. Then run [notebooks/sprint3_gan_kaggle.ipynb](notebooks/sprint3_gan_kaggle.ipynb) on
+Kaggle.
+
+Attempt 1 used Colab: open [notebooks/sprint3_gan_colab.ipynb](notebooks/sprint3_gan_colab.ipynb) in Google Colab with a GPU
+and choose Run all. It needs 8 GB of free space in Google Drive, trains, shows picture grids and then
+waits for your choice. [docs/SPRINT3.md](docs/SPRINT3.md) explains the GAN in simple words. The
+synthetic photos are made from dataset photos, so they are never committed.
 
 ## Run the demo
 
